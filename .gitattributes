@@ -1,0 +1,9 @@
+* text=auto
+*.png binary
+*.webp binary
+*.wav binary
+*.jar binary
+LICENSE -text
+BRAND_NOTICE.txt -text
+ASSET-NOTICE.md -text
+THIRD-PARTY-NOTICES.md -text
