@@ -164,6 +164,7 @@ private fun bodyOf(
     note: NoteStore.Entry,
     options: TextOptions,
 ): String {
+    note.body?.let { return com.govorun.echo.notes.NoteBody.photo.replace(it) { photo -> "[${photo.groupValues[1]}]" }.trim() }
     if (!options.stamps || (note.parts.isEmpty() && !note.continued)) return note.text.trim()
     if (note.parts.isEmpty()) return stampedText(note.startedAtMs, note.modifiedAtMs, note.text, note.appends, options.markAppended)
     val parts = note.parts.filter { it.text.isNotBlank() }.map { stampedText(it.startedAtMs, it.modifiedAtMs, it.text, it.appends, options.markAppended) }
@@ -183,10 +184,10 @@ internal fun joinedText(
     notes: List<NoteStore.Entry>,
     options: TextOptions = TextOptions(),
 ): String {
-    val withText = notes.filter { it.text.isNotBlank() }
+    val withText = notes.filter { (it.body ?: it.text).isNotBlank() }
     return when {
         withText.size == 1 || !options.stamps -> withText.joinToString("\n\n") { exportTextOf(it, options) }
-        else -> withText.joinToString("\n\n") { note -> if (note.parts.isEmpty()) note.titled(stampedText(note.startedAtMs, note.modifiedAtMs, note.text, note.appends, options.markAppended)) else exportTextOf(note, options) }
+        else -> withText.joinToString("\n\n") { note -> if (note.body == null && note.parts.isEmpty()) note.titled(stampedText(note.startedAtMs, note.modifiedAtMs, note.text, note.appends, options.markAppended)) else exportTextOf(note, options) }
     }
 }
 
@@ -242,7 +243,7 @@ internal fun matchesQuery(
         return if (anyWord) words.indices.any(holds) else words.indices.all(holds)
     }
     // A note the index does not know as it is: its name and text are read here, by the same rule.
-    val text = WordForms.plain(note.title + "\n" + note.text)
+    val text = WordForms.plain(note.title + "\n" + note.text + "\n" + note.body.orEmpty())
     val search = found?.words ?: com.govorun.echo.notes.SearchWords.of(query, text)
     val held = com.govorun.echo.notes.NoteIndex.wordsOf(text).mapTo(HashSet()) { search.answers(it) } + tagWordsHeld(note, search, aliasOf)
     val status = WordForms.plain(statusText)

@@ -76,6 +76,7 @@ internal data class TagStyle(
     val color: Int? = null,
     val pinned: Boolean = false,
     val shortName: String = "",
+    val icon: String? = null,
 )
 
 internal fun tagDisplayName(tag: String, style: TagStyle?) = style?.shortName?.takeIf { it.isNotBlank() } ?: tag

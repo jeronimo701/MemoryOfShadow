@@ -16,18 +16,7 @@ keystore.properties
 .DS_Store
 .kotlin/
 
-# Private build inputs and generated outputs
-*.apk
-*.aab
+# Release files belong in GitHub Releases
 *.zip
-*.jks
-*.keystore
-*.p12
-*.pfx
-*.pem
-*.key
-.env
-.env.*
-keystore.properties
-local.properties
-.kotlin/
+artifacts/
+.inspect/

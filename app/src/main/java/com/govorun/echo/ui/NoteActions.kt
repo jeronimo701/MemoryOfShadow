@@ -278,9 +278,10 @@ internal fun MainActivity.createNotesActions(
                 TagHost.set(this@createNotesActions, ids, tag, add).also { reload() }
             },
             onSetTitle = { id, title ->
-                NoteStore.setTitle(NoteStore.root(this@createNotesActions), id, title).also {
-                    reload()
-                }
+                val clean = NoteStore.cleanTitle(title)
+                NoteStore.setTitle(NoteStore.root(this@createNotesActions), id, clean)
+                notes = notes.map { if (it.id == id) it.copy(title = clean, titleAuto = false) else it }
+                reload()
             },
             onTagFilter = { filter = filter.withoutTags().copy(tag = it) },
             allTags = tags.all,
@@ -292,7 +293,7 @@ internal fun MainActivity.createNotesActions(
                 TagHost.reorder(this@createNotesActions, it, tags.pinned).also { changes++ }
             },
             onTagStyle = { tag, style ->
-                TagHost.recolour(this@createNotesActions, tag, style.color).also { changes++ }
+                AppSettings.setTagStyle(this@createNotesActions, tag, style.color, style.pinned, style.icon).also { changes++ }
             },
             onNewTag = { name, color ->
                 TagHost.create(this@createNotesActions, name, color).also { changes++ }

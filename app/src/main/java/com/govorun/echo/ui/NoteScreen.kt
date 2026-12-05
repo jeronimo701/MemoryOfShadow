@@ -397,11 +397,7 @@ private fun NoteScreenContent(
                             tabs,
                         )
                     else if (
-                        fairState.shown ||
-                            (note.mode == NoteText.MODE &&
-                                !remember(note.id) {
-                                    NoteText.isDraft(NoteStore.root(context), note.id)
-                                })
+                        fairState.shown
                     )
                         FairCard(
                             note,

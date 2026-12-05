@@ -62,6 +62,8 @@ object NoteStore {
         meta.put("format", FORMAT)
         if (touched) meta.put("changedAtMs", System.currentTimeMillis())
         com.govorun.echo.UserFiles.replaceText(File(dir, "meta.json"), meta.toString(), durable)
+        // Equal-length fast edits can share the same visible file stamp; never reuse an old title.
+        cache.remove(dir.name)
         if (touched) NoteChanges.signal()
     }
 
@@ -69,11 +71,12 @@ object NoteStore {
     fun updateMeta(
         dir: File,
         touched: Boolean = true,
+        durable: Boolean = false,
         change: JSONObject.() -> Unit,
     ) {
         val meta = runCatching { JSONObject(File(dir, "meta.json").readText()) }.getOrDefault(JSONObject())
         meta.change()
-        writeMeta(dir, meta, touched)
+        writeMeta(dir, meta, touched, durable)
     }
 
     /** Writes in [root]'s log of deleted notes that note [id] has just left the list. */
@@ -174,7 +177,7 @@ object NoteStore {
         val dir = File(root, id)
         if (!File(dir, "meta.json").exists()) return
         // A name typed by hand is the owner's own, even where an automatic one stood ([AutoTitles]).
-        updateMeta(dir) {
+        updateMeta(dir, durable = true) {
             remove("titleAuto")
             cleanTitle(title).let { if (it.isEmpty()) remove("title") else put("title", it) }
         }
@@ -386,6 +389,7 @@ object NoteStore {
         val fair: NoteFair? = null,
         val itogi: NoteItogi? = null,
         val unseen: Boolean? = null,
+        val body: String? = null,
     ) {
         /** Written to after it was made: by continuations kept with their places, or earlier ones known only by the last time. */
         val continued: Boolean get() = appends.isNotEmpty() || modifiedAtMs - startedAtMs > CONTINUED_AFTER_MS
@@ -432,7 +436,7 @@ object NoteStore {
         cache.keys.retainAll(dirs.map { it.name }.toSet())
         return dirs
             .mapNotNull { dir ->
-                runCatching {
+                synchronized(this) { runCatching {
                     val metaFile = File(dir, "meta.json")
                     val textFile = File(dir, "text.txt")
                     val stamp = metaFile.lastModified() * 31 + metaFile.length() + textFile.lastModified() + textFile.length()
@@ -470,12 +474,13 @@ object NoteStore {
                             title = meta.optString("title"),
                             titleAuto = meta.optBoolean("titleAuto"),
                             about = meta.optString("about"),
+                            body = meta.optString(NoteBody.FIELD).takeIf { meta.has(NoteBody.FIELD) },
                             timed = File(dir, "segments.json").length() > 2,
                             recognizedMs = meta.optLong("recognizedMs"), totalMs = meta.optLong("totalMs"), queued = meta.optBoolean("queued"), preparedMs = meta.optLong("preparedMs"),
                         ).let { it.copy(card = NoteCard.of(meta.optJSONObject("card"), it.text), brief = NoteBrief.of(meta.optJSONObject("brief"), it.text), fair = NoteFair.of(meta.optJSONObject("fair"), it.text), itogi = NoteItogi.of(meta.optJSONObject("itogi"), it.text)) }
                     if (((state == STATE_DONE && !entry.archiving) || state == STATE_FAILED)) cache[dir.name] = Cached(stamp, entry)
                     entry
-                }.getOrNull()
+                }.getOrNull() }
             }.sortedByDescending { it.startedAtMs }
     }
 }

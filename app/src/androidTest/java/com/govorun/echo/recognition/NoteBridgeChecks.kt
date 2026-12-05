@@ -9,8 +9,10 @@ import java.io.File
 /** End-to-end connection from the debug notebook UID into a separately installed Shadow APK. */
 class NoteBridgeChecks : Instrumentation() {
     private var playbackOnly = false
+    private var notebookNext = false
 
     override fun onCreate(arguments: Bundle?) {
+        notebookNext = arguments?.getString("check") == "notebook-next"
         playbackOnly = arguments?.getString("check") == "audio-pauses"
         super.onCreate(arguments)
         start()
@@ -20,6 +22,11 @@ class NoteBridgeChecks : Instrumentation() {
         val result = Bundle()
         try {
             val context = targetContext
+            if (notebookNext) {
+                result.putString("result", NotebookNextChecks.run(context))
+                finish(Activity.RESULT_OK, result)
+                return
+            }
             if (playbackOnly) {
                 result.putString("result", AudioPauseChecks(this).run())
                 finish(Activity.RESULT_OK, result)

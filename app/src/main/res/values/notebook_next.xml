@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="note_body_title">Заметка</string>
+  <string name="note_body_edit">Редактировать</string>
+  <string name="note_body_done">Готово</string>
+  <string name="note_body_markdown">Текст в Markdown</string>
+  <string name="note_body_empty">Пока ничего не записано</string>
+  <string name="note_body_photo">Фото</string>
+  <string name="note_body_photo_add">Добавить фото</string>
+  <string name="note_body_checklist">В чек-лист</string>
+  <string name="note_body_undo">Отменить</string>
+  <string name="note_body_select">Выделите несколько пунктов или одну строку текста.</string>
+  <string name="note_body_failed">Не удалось сохранить изменение или добавить фото. Проверьте формат и свободное место.</string>
+  <string name="note_body_checklist_preview">Предпросмотр чек-листа</string>
+  <string name="note_body_convert">Преобразовать</string>
+  <string name="note_body_hide_source">Скрыть расшифровку</string>
+  <string name="note_body_show_source">Показать расшифровку</string>
+  <string name="tags_category_icon">Значок категории</string>
+  <string name="category_icon_tag">Метка</string>
+  <string name="category_icon_home">Дом</string>
+  <string name="category_icon_work">Работа</string>
+  <string name="category_icon_shop">Покупки</string>
+  <string name="category_icon_film">Фильмы</string>
+  <string name="category_icon_code">Код</string>
+  <string name="category_icon_book">Книга</string>
+  <string name="category_icon_heart">Сердце</string>
+    <string name="note_body_copy_source">В заметку</string>
+    <string name="note_body_copy_failed">Не удалось скопировать расшифровку. Исходник сохранён.</string>
+    <string name="category_icon_ai">ИИ</string>
+    <string name="category_icon_eva">Ева</string>
+    <string name="category_icon_fairy">Фиолетовая феечка</string>
+    <string name="category_icon_frost">Ледяная феечка</string>
+    <string name="category_icon_amber">Солнечная феечка</string>
+    <string name="category_icon_jade">Лесная феечка</string>
+    <string name="category_icon_music">Музыка</string>
+    <string name="category_icon_health">Здоровье</string>
+    <string name="category_icon_travel">Путешествия</string>
+    <string name="category_icon_idea">Идеи</string>
+    <string name="category_icon_pin">Место</string>
+    <string name="category_icon_pet">Питомцы</string>
+    <string name="category_presets">Готовые теги</string>
+    <string name="category_icon_clock">Часы</string>
+    <string name="notebook_back_again">Нажмите «Назад» ещё раз, чтобы выйти</string>
+</resources>

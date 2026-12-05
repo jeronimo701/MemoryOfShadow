@@ -65,10 +65,11 @@ internal object TagHost {
     ): TagBook {
         val styles = AppSettings.tagStyles(context)
         val aliases = AppSettings.tagAliases(context)
+        val icons = AppSettings.tagIcons(context)
         return tagBook(
             notes,
             AppSettings.tags(context),
-            (styles.keys + aliases.keys).associateWith { tag -> styles[tag].let { TagStyle(it?.first, it?.second == true, aliases[tag].orEmpty()) } },
+            (styles.keys + aliases.keys + icons.keys).associateWith { tag -> styles[tag].let { TagStyle(it?.first, it?.second == true, aliases[tag].orEmpty(), icons[tag]) } },
             AppSettings.tagOrder(context),
             AppSettings.tagUse(context),
         )

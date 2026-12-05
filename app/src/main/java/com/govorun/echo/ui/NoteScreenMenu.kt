@@ -33,7 +33,7 @@ internal fun NoteScreenMenu(
         onTags = onTags,
         onFragment = onFragment,
         onNoteScreen = true,
-        copyAvailable = (displayedNoteMarkdown(note, fairState, itogiState) ?: note.text).isNotBlank(),
+        copyAvailable = (displayedNoteMarkdown(note, fairState, itogiState) ?: note.body ?: note.text).isNotBlank(),
         onCopy = {
             displayedNoteMarkdown(note, fairState, itogiState)?.let {
                 (context as? android.app.Activity)?.copyText(it)

@@ -17,7 +17,7 @@ internal object PortableArchive {
     data class Staged(val root:File,val preferences:JSONObject?,val problems:List<String>,val complete:Boolean,val expectedUnits:Set<String> = emptySet())
     data class Created(val files:Int,val notes:Int,val bytes:Long,val sha256:String)
     private data class Source(val name:String,val file:File?,val value:ByteArray?,val size:Long,val sha:String,val crc:Long,val stamp:Long)
-    fun portable(relative:String)=relative.substringBefore('/') !in technical
+    fun portable(relative:String)=relative.substringBefore('/') !in technical && !(relative.contains("/photos/") && relative.endsWith(".part"))
     fun safe(relative:String)=com.govorun.echo.PortablePath.safe(relative)
     private fun hex(bytes:ByteArray)=bytes.joinToString(""){"%02x".format(it)}
     fun sha(file:File)=file.inputStream().use(::sha)

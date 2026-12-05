@@ -1,5 +1,6 @@
 package com.govorun.echo.ui
 
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -7,6 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,7 +118,11 @@ internal fun NotesScreen(
     actions: NotesActions,
     drawer: androidx.compose.material3.DrawerState,
     onMenu: () -> Unit,
-) {
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Use this pane's available width, not orientation or model. Fold and multi-window reflow automatically.
+    val wide = maxWidth >= 600.dp
+    val columns = (maxWidth.value / 300f).toInt().coerceIn(2, 4)
+    val grid = key(tab, filter.tag) { rememberLazyGridState() }
     val archiveScope = tab == NotesTab.Archive
     val context = LocalContext.current
     val keyboardVisible = WindowInsets.isImeVisible
@@ -149,7 +161,7 @@ internal fun NotesScreen(
     val days = remember(rest, filter.sort, groupSearchDays) { if (groupSearchDays) rest.groupBy { dayOf(it.placedAt(filter.sort)) } else emptyMap() }
     val selecting = selected.isNotEmpty() || selectMode
     val chosen = notes.filter { it.id in selected }
-    val canMerge = chosen.size >= 2 && chosen.all { it.state == NoteStore.STATE_DONE }
+    val canMerge = chosen.size >= 2 && chosen.all { it.state == NoteStore.STATE_DONE && it.body == null }
     val recording = recordingState is RecordingState.Recording || recordingState is RecordingState.Starting
     val recordingId = (recordingState as? RecordingState.Recording)?.noteId
     var tagging by remember { mutableStateOf(false) }
@@ -169,7 +181,7 @@ internal fun NotesScreen(
     LaunchedEffect(revealImport, visible) {
         val id = revealImport ?: return@LaunchedEffect
         if (visible.any { it.id == id }) {
-            list.scrollToItem(0)
+            if (wide) grid.scrollToItem(0) else list.scrollToItem(0)
             com.govorun.echo.notes.NoteImport.revealed(id)
         }
     }
@@ -187,13 +199,17 @@ internal fun NotesScreen(
             }
         }
     }
-    val keepHeaderOpen = searching || selecting || drawer.isOpen || fitsWithHeader
+    val keepHeaderOpen = wide || searching || selecting || drawer.isOpen || fitsWithHeader
     val header = TopAppBarDefaults.enterAlwaysScrollBehavior(state = headerState, canScroll = { notesLoaded && !keepHeaderOpen })
     LaunchedEffect(keepHeaderOpen) {
         if (keepHeaderOpen) headerState.heightOffset = 0f
     }
-    val playingButtonShown by rememberRowButtonInView(list, playing.noteId)
-    val recordingRowShown by rememberRowButtonInView(list, recordingId)
+    val listPlayingShown by rememberRowButtonInView(list, playing.noteId)
+    val listRecordingShown by rememberRowButtonInView(list, recordingId)
+    val gridPlayingShown by rememberGridButtonInView(grid, playing.noteId)
+    val gridRecordingShown by rememberGridButtonInView(grid, recordingId)
+    val playingButtonShown = if (wide) gridPlayingShown else listPlayingShown
+    val recordingRowShown = if (wide) gridRecordingShown else listRecordingShown
 
         Scaffold(
             modifier = Modifier.onSizeChanged { screenHeight = it.height }.nestedScroll(header.nestedScrollConnection).statusBarVeil(),
@@ -211,7 +227,41 @@ internal fun NotesScreen(
             Box(Modifier.fillMaxSize().padding(padding)) {
                 Column(Modifier.fillMaxSize()) {
                 // A placeholder list would clamp the saved index to zero before results arrive.
-                if (notesLoaded && (ready || shown[0] != null)) LazyColumn(
+                if (notesLoaded && (ready || shown[0] != null) && wide) LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = grid,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = DOCK_CLEARANCE),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    pausedReason?.takeIf { it == RecognitionStatus.LOW_BATTERY }?.let { fullSpan("paused") { PausedCard(it) } }
+                    if (com.govorun.echo.update.AppUpdates.enabled) fullSpan("update") { UpdateCard() }
+                    if (query.isNullOrBlank() && tab == NotesTab.All) setupNotice(setup, actions)?.let { notice -> fullSpan("setup") { notice() } }
+                    if (visible.isEmpty() && query.isNullOrBlank() && !filter.active && archiveScope) {
+                        fullSpan("archive-empty") { ArchiveEmpty() }
+                    } else if (visible.isEmpty() && query.isNullOrBlank() && !filter.active && tab == NotesTab.Favorites) {
+                        fullSpan("favorites-empty") { FavoritesEmpty() }
+                    } else if (visible.isEmpty() && !recording) {
+                        fullSpan("empty") { EmptyState(notes.none { !it.archived }, filter.active || !filter.noTag || searching) }
+                    }
+                    fun LazyGridScope.tiles(entries: List<NoteStore.Entry>) = items(entries, key = { it.id }) { note ->
+                        NoteRow(note, true, note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions,
+                            Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = true,
+                            onCategory = { tag -> actions.onFilter(filter.withoutTags().copy(tag = tag.takeUnless { it == filter.tag })) },
+                            gridTile = true)
+                    }
+                    if (best.isNotEmpty()) {
+                        if (longest || order != com.govorun.echo.AppSettings.SEARCH_RANKED) fullSpan("ranked-header") {
+                            NoteSectionHeading(stringResource(if (longest) R.string.filter_sort_longest else R.string.search_best))
+                        }
+                        tiles(best)
+                    }
+                    if (!groupSearchDays) tiles(rest) else days.forEach { (day, entries) ->
+                        fullSpan("day-$day") { NoteSectionHeading(dayLabel(context, day)) }
+                        tiles(entries)
+                    }
+                } else if (notesLoaded && (ready || shown[0] != null)) LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     state = list,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = DOCK_CLEARANCE),
@@ -228,16 +278,16 @@ internal fun NotesScreen(
                         item(key = "empty") { EmptyState(notes.none { !it.archived }, filter.active || !filter.noTag || searching) }
                     }
                     rankedSection(best, if (longest) R.string.filter_sort_longest else if (order == com.govorun.echo.AppSettings.SEARCH_RANKED) R.string.search_ranked else R.string.search_best) { note, last ->
-                        NoteRow(note, last, note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = note === best.first())
+                        NoteRow(note, last, note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = note === best.first(), onCategory = { tag -> actions.onFilter(filter.withoutTags().copy(tag = tag.takeUnless { it == filter.tag })) })
                     }
                     if (!groupSearchDays) {
                         items(rest, key = { it.id }) { note ->
-                            NoteRow(note, note === rest.last(), note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = note === rest.first())
+                            NoteRow(note, note === rest.last(), note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = note === rest.first(), onCategory = { tag -> actions.onFilter(filter.withoutTags().copy(tag = tag.takeUnless { it == filter.tag })) })
                         }
                     } else days.forEach { (day, entries) ->
                         item(key = "day-$day") { NoteSectionHeading(dayLabel(context, day)) }
                         items(entries, key = { it.id }) { note ->
-                            NoteRow(note, note === entries.last(), note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = note === entries.first())
+                            NoteRow(note, note === entries.last(), note.id in selected, selecting, playing.takeIf { it.noteId == note.id }, actions, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null), search, first = note === entries.first(), onCategory = { tag -> actions.onFilter(filter.withoutTags().copy(tag = tag.takeUnless { it == filter.tag })) })
                         }
                         item(key = "gap-$day") { Box(Modifier.height(10.dp)) }
                     }
@@ -281,6 +331,19 @@ internal fun NotesScreen(
                 }
             }
         }
+}
+
+private fun LazyGridScope.fullSpan(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+}
+
+private fun setupNotice(setup: SetupState, actions: NotesActions): (@Composable () -> Unit)? = when {
+    !setup.microphone -> ({ SetupCard(R.string.setup_mic_title, R.string.setup_mic_text, R.string.action_allow, actions.onRequestMicrophone) })
+    setup.govorun == GovorunState.NotInstalled -> ({ SetupCard(R.string.setup_govorun_missing_title, R.string.setup_govorun_missing_text, R.string.action_get_govorun, actions.onGetGovorun) })
+    setup.govorun == GovorunState.TooOld -> ({ SetupCard(R.string.setup_govorun_old_title, R.string.setup_govorun_old_text, R.string.action_update_govorun, actions.onGetGovorun) })
+    setup.govorun == GovorunState.NeedsAccess -> ({ SetupCard(R.string.setup_govorun_access_title, R.string.setup_govorun_access_text, R.string.action_allow, actions.onAuthorizeGovorun) })
+    setup.govorun == GovorunState.ModelUnavailable -> ({ SetupCard(R.string.setup_govorun_model_title, R.string.setup_govorun_model_text, null) {} })
+    else -> null
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.setupCard(

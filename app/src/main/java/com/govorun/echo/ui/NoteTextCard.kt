@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,10 +43,15 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Waveform
 import com.govorun.echo.R
 import com.govorun.echo.notes.NoteStore
+import com.govorun.echo.notes.NoteBody
 import com.govorun.echo.notes.NoteText
 import com.govorun.echo.playback.NotePlayer
 import com.product.ui.ProductTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NoteTextCard(
     note: NoteStore.Entry,
@@ -81,6 +90,13 @@ internal fun NoteTextCard(
     LaunchedEffect(playing) { if (playing) follow = true }
     val readingStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp)
     var naming by remember(note.id) { mutableStateOf(false) }
+    val voiceNote = note.mode != NoteText.MODE
+    val bodyAvailable = !note.isInProgress() && (note.state == NoteStore.STATE_DONE || note.state == NoteStore.STATE_FAILED || !voiceNote)
+    var showTranscript by rememberSaveable(note.id) { mutableStateOf(note.body == null) }
+    var copying by remember(note.id) { mutableStateOf(false) }
+    var copyError by remember(note.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Text still arriving: stay at its end, so what is being said now is in view; not while the
     // note is being named at the top.
     LaunchedEffect(note.text, note.isInProgress(), naming, listening) {
@@ -115,11 +131,25 @@ internal fun NoteTextCard(
                     resting = gate == com.govorun.echo.recognition.RecognitionStatus.RECORDING,
                 )
             }
-            NoteTextHeader(note, actions, onEditing = { naming = it })
-            when {
-                // Only a new typed/shared draft is authored here. Kept originals stay read-only,
-                // even after audio is removed.
-                textDraft -> TextNoteBody(note, actions)
+            if (voiceNote && bodyAvailable && note.text.isNotBlank()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showTranscript = !showTranscript }) {
+                        Text(stringResource(if (showTranscript) R.string.note_body_hide_source else R.string.note_body_show_source))
+                    }
+                    if (showTranscript && note.body == null) TextButton(enabled = !copying, onClick = {
+                        copying = true
+                        copyError = false
+                        scope.launch {
+                            val copied = withContext(Dispatchers.IO) { NoteBody.copyIfAbsent(NoteStore.noteDir(context, note.id), note.text) }
+                            copying = false
+                            copyError = !copied
+                            if (copied) { showTranscript = false; actions.onChanged() }
+                        }
+                    }) { Text(stringResource(R.string.note_body_copy_source)) }
+                }
+                if (copyError) Text(stringResource(R.string.note_body_copy_failed), color = MaterialTheme.colorScheme.error)
+            }
+            if (voiceNote && (showTranscript || !bodyAvailable)) when {
                 note.text.isBlank() -> {
                     val gate by
                         com.govorun.echo.recognition.RecognitionStatus.pausedReason.collectAsState()
@@ -167,6 +197,9 @@ internal fun NoteTextCard(
                     }
                 }
                 else -> ReadingText(note, player, actions, readingStyle, find)
+            }
+            if (bodyAvailable) MarkdownNoteEditor(note, textDraft, actions.onChanged) {
+                NoteTextHeader(note, actions, onEditing = { naming = it })
             }
             GovorunProblem(note, actions)
             stopLabel(note)?.let {

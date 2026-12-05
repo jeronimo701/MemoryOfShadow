@@ -1,7 +1,7 @@
 package com.govorun.echo.notes
 
 /** What a note is called where it gets one line (the compact list, the player's bar): the name its owner typed, else how it begins. */
-internal fun NoteStore.Entry.shownTitle(): String = typedTitle().ifBlank { smartName() }.ifBlank { text.trim().substringBefore('\n') }
+internal fun NoteStore.Entry.shownTitle(): String = typedTitle().ifBlank { body?.let(NoteBody::firstLine).orEmpty() }.ifBlank { smartName() }.ifBlank { text.trim().substringBefore('\n') }
 
 /**
  * The name given for the note: the one in its итоги, else its fair copy's from Govorun, else the card's, else its «Кратко»'s;

@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,11 +86,13 @@ internal fun NoteRow(
     /** What the search looks for, while searching. */
     search: com.govorun.echo.notes.SearchWords? = null,
     first: Boolean = false,
+    onCategory: ((String) -> Unit)? = null,
+    gridTile: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val unseen = note.unseen == true && com.govorun.echo.notes.NoteSeen.ready(note.state)
     val attentionLabel = stringResource(if (note.unseen == true) R.string.note_unseen else R.string.note_seen)
-    val shape = if (selected) RoundedCornerShape(ProductTokens.Radius.Card) else RoundedCornerShape(topStart = if (first) ProductTokens.Radius.Card else 0.dp, topEnd = if (first) ProductTokens.Radius.Card else 0.dp, bottomStart = if (last) ProductTokens.Radius.Card else 0.dp, bottomEnd = if (last) ProductTokens.Radius.Card else 0.dp)
+    val shape = if (selected || gridTile) RoundedCornerShape(ProductTokens.Radius.Card) else RoundedCornerShape(topStart = if (first) ProductTokens.Radius.Card else 0.dp, topEnd = if (first) ProductTokens.Radius.Card else 0.dp, bottomStart = if (last) ProductTokens.Radius.Card else 0.dp, bottomEnd = if (last) ProductTokens.Radius.Card else 0.dp)
     val failed = note.state == NoteStore.STATE_FAILED && !note.waitsForGovorun() && note.error != "postponed"
     var menu by remember { mutableStateOf(false) }
     var tagging by remember { mutableStateOf(false) }
@@ -108,7 +111,7 @@ internal fun NoteRow(
         )
     SwipeToDismissBox(
         state = dismiss,
-        modifier = modifier.clip(shape),
+        modifier = modifier.then(if (gridTile) Modifier.aspectRatio(1f) else Modifier).clip(shape),
         enableDismissFromStartToEnd = canSwipe,
         enableDismissFromEndToStart = canSwipe,
         backgroundContent = {
@@ -129,6 +132,12 @@ internal fun NoteRow(
             }
         },
     ) {
+    if (gridTile) {
+        if (menu) NoteMenu(note, actions, onTags = { tagging = true }) { menu = false }
+        if (tagging) NoteTagsSheet(listOf(note), actions, { tag, add -> actions.onSetTag(listOf(note.id), tag, add) }) { tagging = false }
+        WideNoteTile(note, selected, selecting, player, actions, search, unseen, attentionLabel, failed,
+            onMore = { menu = true }, onCategory = onCategory)
+    } else {
     Column(
         Modifier
             .fillMaxWidth()
@@ -171,7 +180,7 @@ internal fun NoteRow(
                 if (named) {
                     Text(name, style = MaterialTheme.typography.titleSmall.echoWeight(if (unseen) FontWeight.Bold else FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (note.text.isNotBlank() && (cardText.preview.isNotBlank() || player != null || note.isInProgress())) {
+                if ((note.text.isNotBlank() || note.body != null) && (cardText.preview.isNotBlank() || player != null || note.isInProgress())) {
                     val lines = 2
                     val body = if (named) MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant) else MaterialTheme.typography.bodyLarge.echoWeight(if (unseen) FontWeight.Bold else FontWeight.Normal)
                     // The playing note's row follows the spoken word: only its word times are read, the list holds none.
@@ -220,7 +229,7 @@ internal fun NoteRow(
                             val live by com.govorun.echo.record.RecordingBus.state.collectAsState()
                             ElapsedText((live as? com.govorun.echo.record.RecordingState.Recording)?.startedAtMs ?: note.startedAtMs, if (note.appending) note.durationMs else 0L)
                         } else NoteListDuration(note.durationMs)
-                        if (note.tags.isNotEmpty()) TagsInLine(note.tags, actions.tagStyles, Modifier.weight(1f))
+                        if (note.tags.isNotEmpty()) TagsInLine(note.tags, actions.tagStyles, Modifier.weight(1f), onSelect = onCategory.takeUnless { selecting })
                     }
                 }
                 if (player != null && note.audio.isNotEmpty() && !selecting) InlinePlayer(note, player, actions)
@@ -241,11 +250,12 @@ internal fun NoteRow(
         }
     }
     }
+    }
 }
 
 /** The circle in front of a row, where Dayplan has its checkbox: play for recordings, a mark otherwise. */
 @Composable
-private fun Leading(
+internal fun Leading(
     note: NoteStore.Entry,
     selected: Boolean,
     selecting: Boolean,

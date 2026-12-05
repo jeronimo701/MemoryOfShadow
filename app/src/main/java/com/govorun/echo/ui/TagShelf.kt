@@ -181,6 +181,7 @@ internal fun TagShelf(
     var query by remember { mutableStateOf("") }
     var cleaning by remember { mutableStateOf(false) }
     var painting by remember { mutableStateOf(false) }
+    var iconFor by remember { mutableStateOf<String?>(null) }
     var ask by remember { mutableStateOf<ShelfAsk?>(null) }
     val picked = remember { mutableStateListOf<String>().apply { addAll(chosen) } }
     val made = remember { mutableStateListOf<String>() }
@@ -207,8 +208,12 @@ internal fun TagShelf(
         onDismiss()
     }
     val create = { name: String ->
-        onCreate(name, tagColorIndex(name, null))
-        if (name !in made) made.add(0, name)
+        if (sameTag(made + tags, name) == null) {
+            val color = presetCategoryColor(name) ?: tagColorIndex(name, null)
+            onCreate(name, color)
+            presetCategoryIcon(name)?.let { onStyle(name, TagStyle(color = color, icon = it)) }
+            made.add(0, name)
+        }
         query = ""
     }
     val now = remember { System.currentTimeMillis() }
@@ -304,7 +309,7 @@ internal fun TagShelf(
         bottom = {
             if (selecting) {
                 SelectionBar(picked.toList(), pinned, styles, painting, fromArchive, archiveCount(picked.toList()) > 0, { painting = true }, { index ->
-                    picked.forEach { onStyle(it, TagStyle(index, it in pinned)) }
+                    picked.forEach { tag -> onStyle(tag, (styles[tag] ?: TagStyle(pinned = tag in pinned)).copy(color = index)) }
                     done()
                 }, { on ->
                     picked.filter { (it in pinned) != on }.forEach { onPin(it, on) }
@@ -313,11 +318,15 @@ internal fun TagShelf(
                     // Sending notes away is asked with their number; bringing them back is not.
                     if (fromArchive) archive(picked.toList()) else ask = AskArchive(picked.toList(), archiveCount(picked.toList()))
                 }) { ask = AskDelete(picked.toList()) }
+                if (picked.size == 1 && !painting) TextButton(onClick = { iconFor = picked.single() }) {
+                    Text(stringResource(R.string.tags_category_icon))
+                }
             }
         },
     ) {
         Box(Modifier.weight(1f, fill = false)) {
             LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp)) {
+                if (!selecting && !cleaning && typed == null) item(key = "category-presets") { CategoryPresets(all, create) }
                 items(items, key = { it.key }) { item ->
                     when (item) {
                         is ShelfHead -> TagSection(item.title)
@@ -341,6 +350,12 @@ internal fun TagShelf(
                     }
                 }
             }
+        }
+    }
+    iconFor?.let { tag ->
+        CategoryIconDialog(styles[tag]?.icon, onDismiss = { iconFor = null }) { icon ->
+            onStyle(tag, (styles[tag] ?: TagStyle(pinned = tag in pinned)).copy(icon = icon))
+            iconFor = null
         }
     }
     when (val asked = ask) {
@@ -394,9 +409,14 @@ internal fun NoteTagsSheet(
         onSet(tag, add)
     }
     val create = { name: String ->
-        actions.onNewTag(name, tagColorIndex(name, null))
-        if (name !in made) made.add(0, name)
-        set(name, true)
+        val existing = sameTag(made + opened + actions.allTags, name)
+        if (existing == null) {
+            val color = presetCategoryColor(name) ?: tagColorIndex(name, null)
+            actions.onNewTag(name, color)
+            presetCategoryIcon(name)?.let { actions.onTagStyle(name, TagStyle(color = color, icon = it)) }
+            made.add(0, name)
+        }
+        set(existing ?: name, true)
         query = ""
     }
     val first = (made + own).distinct()
@@ -447,6 +467,7 @@ internal fun NoteTagsSheet(
         },
     ) {
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp)) {
+            if (typed == null) item(key = "category-presets") { CategoryPresets(all, create) }
             items(items, key = { it.key }) { item ->
                 when (item) {
                     is ShelfHead -> TagSection(item.title)

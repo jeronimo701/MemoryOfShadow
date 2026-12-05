@@ -148,9 +148,17 @@ object AppSettings {
             line.substring(0, split) to (color to pinned)
         }.toMap()
 
-    fun setTagStyle(context: Context, tag: String, color: Int?, pinned: Boolean) {
+    fun tagIcons(context: Context): Map<String, String> =
+        prefs(context).getStringSet(KEY_TAG_STYLES, emptySet()).orEmpty().mapNotNull { line ->
+            val split = line.lastIndexOf('=')
+            if (split <= 0) return@mapNotNull null
+            val icon = line.substring(split + 1).split(',').getOrNull(2)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            line.substring(0, split) to icon
+        }.toMap()
+
+    fun setTagStyle(context: Context, tag: String, color: Int?, pinned: Boolean, icon: String? = tagIcons(context)[tag]) {
         val kept = prefs(context).getStringSet(KEY_TAG_STYLES, emptySet()).orEmpty().filterNot { it.startsWith("$tag=") }
-        val line = "$tag=${color ?: ""},${if (pinned) 1 else 0}"
+        val line = "$tag=${color ?: ""},${if (pinned) 1 else 0},${icon.orEmpty()}"
         prefs(context).edit().putStringSet(KEY_TAG_STYLES, (kept + line).toSet()).apply()
     }
 
@@ -181,7 +189,9 @@ object AppSettings {
         val own = style(to)
         val color = own?.first ?: old.first
         val pinned = own?.second == true || old.second
-        return lines.filterNot { it.startsWith("$from=") || it.startsWith("$to=") }.toSet() + "$to=${color ?: ""},${if (pinned) 1 else 0}"
+        fun icon(tag: String) = lines.firstOrNull { it.startsWith("$tag=") }?.substringAfter("$tag=")?.split(',')?.getOrNull(2).orEmpty()
+        val chosenIcon = icon(to).ifBlank { icon(from) }
+        return lines.filterNot { it.startsWith("$from=") || it.startsWith("$to=") }.toSet() + "$to=${color ?: ""},${if (pinned) 1 else 0},$chosenIcon"
     }
 
     /** When each tag was last put on a note or made, so the tag sheets can show the recently used ones first. */

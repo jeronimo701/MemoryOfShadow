@@ -19,7 +19,7 @@ internal object NoteMerge {
             ids.mapNotNull { id ->
                 val dir = File(root, id)
                 val meta = runCatching { JSONObject(File(dir, "meta.json").readText()) }.getOrNull() ?: return@mapNotNull null
-                if (meta.optString("state") != NoteStore.STATE_DONE) return@mapNotNull null
+                if (meta.optString("state") != NoteStore.STATE_DONE || meta.has(NoteBody.FIELD)) return@mapNotNull null
                 Triple(dir, meta, runCatching { File(dir, "text.txt").readText() }.getOrDefault(""))
             }
         if (sources.size < 2 || sources.size != ids.size) return null

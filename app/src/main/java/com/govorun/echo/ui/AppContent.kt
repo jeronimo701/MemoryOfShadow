@@ -310,7 +310,15 @@ internal fun MainActivity.App() {
         // The sheet for taking notes out belongs to no screen: it opens over the list and over a
         // note alike.
         exporter.Sheet()
-        EchoNavigation(notes, tab, notesActions, current.key) { drawer, onMenu ->
+        EchoNavigation(notes, tab, notesActions, current.key) { drawer, navigationClear, onMenu ->
+            key(filter) {
+                RootBackGate(
+                    enabled = navigationClear && current.screen == Screen.Notes && tab == NotesTab.All &&
+                        query == null && selected.isEmpty() && !selectMode && !filtersOpen,
+                    snackbar = snackbar,
+                    onExit = { this@App.moveTaskToBack(true) },
+                )
+            }
             AnimatedContent(
                 current,
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },

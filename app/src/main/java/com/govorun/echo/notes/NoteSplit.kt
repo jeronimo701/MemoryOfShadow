@@ -14,7 +14,7 @@ internal object NoteSplit {
     /** Only while nothing was added to the joined note: its sound is exactly the parts' sound. */
     fun canSplit(meta: JSONObject): Boolean {
         val parts = meta.optJSONArray("parts") ?: return false
-        if (parts.length() < 2 || meta.has("appendFromMs") || meta.optString("state") != NoteStore.STATE_DONE) return false
+        if (parts.length() < 2 || meta.has(NoteBody.FIELD) || meta.has("appendFromMs") || meta.optString("state") != NoteStore.STATE_DONE) return false
         val owned = (0 until parts.length()).flatMap { i -> parts.getJSONObject(i).optJSONArray("files")?.let { f -> (0 until f.length()).map { f.getString(it) } }.orEmpty() }.toSet()
         val audio = meta.optJSONObject("audio")?.keys()?.asSequence()?.toSet().orEmpty()
         return owned == audio

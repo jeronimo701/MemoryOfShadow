@@ -14,7 +14,7 @@ internal fun EchoNavigation(
     tab: NotesTab,
     actions: NotesActions,
     pageKey: Int,
-    content: @Composable (DrawerState, () -> Unit) -> Unit,
+    content: @Composable (DrawerState, Boolean, () -> Unit) -> Unit,
 ) {
     val drawer = remember { DrawerState(DrawerValue.Closed) }
     val scope = rememberCoroutineScope()
@@ -43,7 +43,13 @@ internal fun EchoNavigation(
             )
         }
     }) {
-        Box { content(drawer) { keyboard?.hide(); scope.launch { drawer.open() } }; if (stats) StatsScreen(notes) { stats = false } }
+        Box {
+            content(drawer, !stats && drawer.currentValue == DrawerValue.Closed && drawer.targetValue == DrawerValue.Closed) {
+                keyboard?.hide()
+                scope.launch { drawer.open() }
+            }
+            if (stats) StatsScreen(notes) { stats = false }
+        }
     }
     // The menu owns Back while open, including over editors with their own Back handlers.
     if (drawer.isOpen) androidx.activity.compose.BackHandler { scope.launch { drawer.close() } }

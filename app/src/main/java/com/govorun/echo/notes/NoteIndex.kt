@@ -97,7 +97,7 @@ internal class NoteIndex private constructor(
                 val old = known[note.id]
                 if (old?.second == stamp) continue
                 // A card's and a brief's words are the note's words too: the search finds it by them without the network.
-                val terms = termsOf(note.title, note.text + " " + note.about + " " + note.card?.searchText.orEmpty() + " " + note.brief?.searchText.orEmpty() + note.fair?.let { " ${it.name} ${it.about} ${it.text}" }.orEmpty(), stems)
+                val terms = termsOf(note.title, note.text + " " + note.body.orEmpty() + " " + note.about + " " + note.card?.searchText.orEmpty() + " " + note.brief?.searchText.orEmpty() + note.fair?.let { " ${it.name} ${it.about} ${it.text}" }.orEmpty(), stems)
                 if (old == null) {
                     val row = db.insertOrThrow("notes", null, ContentValues().apply { put("id", note.id); put("stamp", stamp) })
                     db.insertOrThrow("words", null, ContentValues().apply { put("docid", row); put("terms", terms) })

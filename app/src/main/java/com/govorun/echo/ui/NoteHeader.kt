@@ -23,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontWeight
+import com.govorun.echo.notes.NoteBody
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,13 +61,18 @@ internal fun NoteHeader(
     trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
-    var field by remember(note.id) { mutableStateOf(TextFieldValue(note.typedTitle(), TextRange(note.typedTitle().length))) }
+    var field by rememberSaveable(note.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note.typedTitle(), TextRange(note.typedTitle().length))) }
     var focused by remember(note.id) { mutableStateOf(false) }
     // Kept a moment after the last key, and at once when the edit ends or the screen goes; the same name is not written twice.
-    val typed by rememberUpdatedState(field.text)
-    val stored by rememberUpdatedState(note.typedTitle())
+    var saved by remember(note.id) { mutableStateOf(note.typedTitle()) }
     val write by rememberUpdatedState(onTitle)
-    val save = { if (NoteStore.cleanTitle(typed) != stored) write(typed) }
+    val save = {
+        val clean = NoteStore.cleanTitle(field.text)
+        if (clean != saved) {
+            write(clean)
+            saved = clean
+        }
+    }
     LaunchedEffect(note.id, field.text) {
         delay(SAVE_AFTER_MS)
         save()
@@ -94,14 +102,14 @@ internal fun NoteHeader(
                         focused = it.isFocused
                         if (!it.isFocused) save()
                     },
-                textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                textStyle = MaterialTheme.typography.titleLarge.echoWeight(FontWeight.Bold).copy(color = MaterialTheme.colorScheme.onSurface),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                keyboardActions = KeyboardActions(onDone = { save(); focus.clearFocus() }),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { input ->
                     Box {
                         // The smart functions' name waits there in the same quiet colour: typed over, the owner's own name replaces it.
-                        if (field.text.isEmpty()) Text(note.smartName().ifBlank { stringResource(R.string.note_title_hint) }, style = MaterialTheme.typography.titleLarge, color = quiet.copy(alpha = 0.6f), maxLines = 2)
+                        if (field.text.isEmpty()) Text(note.body?.let(NoteBody::firstLine).orEmpty().ifBlank { note.smartName() }.ifBlank { stringResource(R.string.note_title_hint) }, style = MaterialTheme.typography.titleLarge.echoWeight(FontWeight.Bold), color = quiet.copy(alpha = 0.6f), maxLines = 2)
                         input()
                     }
                 },

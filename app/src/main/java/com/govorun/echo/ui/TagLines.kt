@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.semantics
@@ -40,13 +41,16 @@ internal fun TagsInLine(
     tags: List<String>,
     styles: Map<String, TagStyle>,
     modifier: Modifier = Modifier,
+    onSelect: ((String) -> Unit)? = null,
 ) {
     val style = noteSupportingStyle()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val background = MaterialTheme.colorScheme.surfaceContainerLow
+    val ink = MaterialTheme.colorScheme.onSurface
     SubcomposeLayout(modifier) { constraints ->
         val gap = 12.dp.roundToPx()
         val loose = Constraints()
-        val labels = subcompose("tags") { tags.forEach { TagLabel(it, tagColor(it, styles[it]), style, quiet, tagDisplayName(it, styles[it])) } }.map { it.measure(loose) }
+        val labels = subcompose("tags") { tags.forEach { TagLabel(it, readableCategoryColor(tagColor(it, styles[it]), background, ink), style, quiet, tagDisplayName(it, styles[it]), styles[it]?.icon, onSelect) } }.map { it.measure(loose) }
         val probe = subcompose("probe") { Text("+${tags.size}", style = style) }.firstOrNull()?.measure(loose)?.width ?: 0
         val max = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         val fit = fittingCount(labels.map { it.width }, gap, probe, max)
@@ -56,7 +60,7 @@ internal fun TagsInLine(
                 labels.take(fit)
             } else {
                 val room = (max - if (tags.size > 1) gap + probe else 0).coerceAtLeast(0)
-                subcompose("first") { TagLabel(tags.first(), tagColor(tags.first(), styles[tags.first()]), style, quiet, tagDisplayName(tags.first(), styles[tags.first()])) }.map { it.measure(Constraints(maxWidth = room)) }
+                subcompose("first") { TagLabel(tags.first(), readableCategoryColor(tagColor(tags.first(), styles[tags.first()]), background, ink), style, quiet, tagDisplayName(tags.first(), styles[tags.first()]), styles[tags.first()]?.icon, onSelect) }.map { it.measure(Constraints(maxWidth = room)) }
             }
         val rest = tags.size - placed.size
         val more = if (rest > 0) subcompose("more") { Text("+$rest", style = style, color = quiet) }.firstOrNull()?.measure(loose) else null
@@ -76,14 +80,16 @@ internal fun TagsInLine(
 @Composable
 private fun TagLabel(
     tag: String,
-    dot: Color,
+    categoryColor: Color,
     style: TextStyle,
     color: Color,
     displayName: String = tag,
+    icon: String?,
+    onSelect: ((String) -> Unit)?,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-        Text(displayName, modifier = Modifier.semantics { contentDescription = tag }, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.then(if (onSelect == null) Modifier else Modifier.clickable { onSelect(tag) }), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        CategoryGlyph(icon, Modifier.size(14.dp), color)
+        Text(displayName, style = style, color = categoryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
