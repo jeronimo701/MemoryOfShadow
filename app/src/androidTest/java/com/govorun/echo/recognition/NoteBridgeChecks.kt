@@ -55,6 +55,27 @@ class NoteBridgeChecks : Instrumentation() {
                         .put("startedAtMs",System.currentTimeMillis()).put("durationMs",com.govorun.echo.notes.NoteStore.durationMs(raw.length())),durable=true)
                     val reopened=com.govorun.echo.notes.NoteStore.list(context).firstOrNull { it.id==id }
                     check(reopened?.text==heard.text && raw.length()>32_000) { "Saved note or audio missing after reopen" }
+                    val (retryId, retryDir)=com.govorun.echo.notes.NoteStore.newNote(context)
+                    val retryPcm=com.govorun.echo.notes.NoteStore.pcmFile(retryDir)
+                    val savedSpeech=context.assets.open("selftest.pcm").use { it.readBytes() }
+                    retryPcm.outputStream().use { out -> out.write(savedSpeech); out.write(ByteArray(21*32_000-savedSpeech.size)) }
+                    val priorAudio=retryPcm.readBytes()
+                    com.govorun.echo.notes.NoteStore.writeMeta(retryDir,org.json.JSONObject().put("state","recognizing")
+                        .put("startedAtMs",System.currentTimeMillis()).put("durationMs",21_000L).put("error","unreachable"),durable=true)
+                    try {
+                        val failing=object: Recognizer {
+                            override suspend fun recognize(file:File)=Outcome.TimedOut
+                        }
+                        val stored=Transcriber(retryDir.parentFile!!,failing,keepAudio={true},encode={_,_,_,_->null})
+                        check(stored.recognizeNote(retryId))
+                        val failed=org.json.JSONObject(File(retryDir,"meta.json").readText())
+                        check(failed.optString("state")=="failed" && failed.optString("error")=="timed_out")
+                        check(retryPcm.readBytes().contentEquals(priorAudio)) {"Unanswered recognition modified the original audio"}
+                        val restored=Transcriber(retryDir.parentFile!!,client,keepAudio={true},encode={_,_,_,_->null})
+                        check(restored.recognizeNote(retryId))
+                        val done=com.govorun.echo.notes.NoteStore.list(context).firstOrNull{ it.id==retryId }
+                        check(done?.state=="done" && done.text.count { it.isLetter() }>=5 && retryPcm.readBytes().contentEquals(priorAudio)) {"21-second existing note did not finish offline after retry"}
+                    } finally { retryDir.deleteRecursively() }
                     val longer=File.createTempFile("shadow-stream-fixture", ".pcm", context.cacheDir)
                     try {
                         longer.outputStream().use { stream ->

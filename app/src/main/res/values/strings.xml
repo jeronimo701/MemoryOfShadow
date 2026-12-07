@@ -761,6 +761,8 @@
     <string name="live_problem_slow">Тень подключается дольше обычного. Звук записи сохранится.</string>
     <string name="live_problem_other">Связь с Тенью прервалась. Блокнот попробует подключиться снова.</string>
     <string name="error_unreachable">Тень не отвечает</string>
+    <string name="error_timed_out">Тень не успела ответить. Запись сохранена</string>
+    <string name="error_companion_denied">Нет доступа к Тени. Обнови оба приложения</string>
     <string name="status_waiting_unreachable">ждёт ответа Тени</string>
     <string name="journal_govorun_unreachable">Тень не отвечает. Запись сохранена; распознавание повторится. Если это не помогает, проверьте, что Android не ограничивает работу Тени в фоне.</string>
     <string name="journal_mic_recovered">Микрофон пропал и снова открыт, запись продолжается</string>

@@ -32,6 +32,9 @@ sealed interface Outcome {
 
     data object NeedsAuthorization : Outcome
 
+    /** Android denied a signature-protected connection; the apps are not a compatible pair. */
+    data object CompanionAccessDenied : Outcome
+
     /** Govorun is serving someone else or the owner is dictating: retry later. */
     data object Busy : Outcome
 
@@ -39,6 +42,9 @@ sealed interface Outcome {
 
     /** Govorun did not answer: it died, cannot be started (phone settings may stop it), or hangs. The sound is safe; try again later. */
     data object Unreachable : Outcome
+
+    /** A connected engine did not finish in time. Keep the audio and offer an explicit retry. */
+    data object TimedOut : Outcome
 
     data class Failed(
         val code: Int,
@@ -160,8 +166,11 @@ class RecognitionClient(
                         wordEndsMs: LongArray?,
                         words: Array<String>?,
                     ) {
-                        if (sessionId_ != sessionId || wordStartsMs == null || wordEndsMs == null) return
-                        result.complete(Outcome.Text(text.orEmpty(), phrasesFromWords(text.orEmpty(), wordStartsMs, wordEndsMs, words)))
+                        if (sessionId_ != sessionId) return
+                        val value = text.orEmpty()
+                        val phrases = if (wordStartsMs == null || wordEndsMs == null) emptyList() else
+                            runCatching { phrasesFromWords(value, wordStartsMs, wordEndsMs, words) }.getOrDefault(emptyList())
+                        result.complete(Outcome.Text(value, phrases))
                     }
 
                     override fun onError(
@@ -184,14 +193,14 @@ class RecognitionClient(
             try {
                 // Govorun dying in the middle, or answering never, ends the wait instead of hanging for ever.
                 val seconds = file.length() / NoteStore.BYTES_PER_SECOND
-                withTimeoutOrNull(ANSWER_BASE_MS + seconds * 1_500L) {
+                withTimeoutOrNull(fileAnswerDeadlineMs(seconds)) {
                     kotlinx.coroutines.selects.select<Outcome> {
                         result.onAwait { it }
                         lost.onAwait { Outcome.Unreachable }
                     }
                 } ?: run {
                     runCatching { service.cancel(appContext.packageName, sessionId) }
-                    Outcome.Unreachable
+                    Outcome.TimedOut
                 }
             } catch (cancelled: CancellationException) {
                 runCatching { service.cancel(appContext.packageName, sessionId) }
@@ -290,19 +299,19 @@ class RecognitionClient(
         return try {
             if (writer == null) {
                 val seconds = file.length() / NoteStore.BYTES_PER_SECOND
-                withTimeoutOrNull(ANSWER_BASE_MS + seconds * 1_500L) {
+                withTimeoutOrNull(fileAnswerDeadlineMs(seconds)) {
                     kotlinx.coroutines.selects.select<Outcome> {
                         result.onAwait { it }
                         lost.onAwait { Outcome.Unreachable }
                     }
                 } ?: run {
                     runCatching { service.cancel(appContext.packageName, sessionId) }
-                    Outcome.Unreachable
+                    Outcome.TimedOut
                 }
             } else {
                 awaitFed(result, lost, activeAt, stopped, holding) ?: run {
                     runCatching { service.cancel(appContext.packageName, sessionId) }
-                    if (stopped.get()) Outcome.Failed(FAILED_STOPPED) else Outcome.Unreachable
+                    if (stopped.get()) Outcome.Failed(FAILED_STOPPED) else Outcome.TimedOut
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -376,7 +385,12 @@ class RecognitionClient(
         unavailable: (Outcome) -> T,
         block: suspend (IRecognitionService, CompletableDeferred<Unit>) -> T,
     ): T {
-        val component = resolveProvider() ?: return unavailable(Outcome.NotInstalled)
+        val component = resolveProvider() ?: return unavailable(
+            if (ShadowRecognitionProvider.isPresent(appContext)) Outcome.CompanionAccessDenied else Outcome.NotInstalled,
+        )
+        if (appContext.checkSelfPermission(ShadowRecognitionProvider.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            return unavailable(Outcome.CompanionAccessDenied)
+        }
         val bound = CompletableDeferred<IRecognitionService>()
         val lost = CompletableDeferred<Unit>()
         val connection =
@@ -408,13 +422,18 @@ class RecognitionClient(
                     connection,
                     Context.BIND_AUTO_CREATE,
                 )
-            }.getOrDefault(false)
+            }.getOrElse { failure ->
+                if (failure is SecurityException) return unavailable(Outcome.CompanionAccessDenied)
+                return unavailable(Outcome.Failed(FAILED_BIND))
+            }
         if (!started) return unavailable(Outcome.Failed(FAILED_BIND))
         return try {
             val service = withTimeoutOrNull(BIND_TIMEOUT_MS) { bound.await() } ?: return unavailable(Outcome.Failed(FAILED_BIND))
             block(service, lost)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: SecurityException) {
+            unavailable(Outcome.CompanionAccessDenied)
         } catch (error: Exception) {
             unavailable(Outcome.Failed(FAILED_BINDER))
         } finally {
@@ -433,7 +452,7 @@ class RecognitionClient(
         const val BIND_TIMEOUT_MS = 10_000L
         const val SHARED_ENGINE_CACHE_MS = 5L * 60_000L
 
-        /** How long one recognition may take without any answer: 15 minutes plus one and a half times the length of the audio. */
-        const val ANSWER_BASE_MS = 15L * 60_000L
+        /** Long recordings remain progress-based; this only bounds waiting for a whole-file result. */
+        fun fileAnswerDeadlineMs(seconds: Long) = 120_000L + seconds.coerceAtLeast(0L) * 1_500L
     }
 }

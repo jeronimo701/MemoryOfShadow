@@ -11,6 +11,9 @@ internal object ShadowRecognitionProvider {
     const val PERMISSION = "ru.nanospora.evashadow.permission.NOTE_RECOGNITION"
     private const val CLASS = "ru.nanospora.evashadow.NoteRecognitionService"
 
+    fun isPresent(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(PACKAGE, 0) }.isSuccess
+
     fun installedVersion(context: Context): String? =
         runCatching {
             context.packageManager.getPackageInfo(PACKAGE, 0).versionName.takeIf { trusted(context) }

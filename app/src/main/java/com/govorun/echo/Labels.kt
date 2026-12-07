@@ -13,6 +13,8 @@ internal fun errorLabel(error: String): Int =
         "busy" -> R.string.error_busy
         "postponed" -> R.string.error_postponed
         "unreachable" -> R.string.error_unreachable
+        "timed_out" -> R.string.error_timed_out
+        "companion_denied" -> R.string.error_companion_denied
         "import_failed" -> R.string.error_import_failed
         "failed_5" -> R.string.error_failed_5
         "failed_-5" -> R.string.error_file_filter_unsupported

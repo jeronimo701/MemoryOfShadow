@@ -58,7 +58,7 @@ internal fun statusLabel(note: NoteStore.Entry): Int =
             com.govorun.echo.recognition.RecognitionStatus.RECORDING -> R.string.status_held_recording
             else -> R.string.status_recognizing
         }
-        NoteStore.STATE_FAILED -> if (note.waitsForGovorun()) R.string.status_waiting else errorLabel(note.error)
+        NoteStore.STATE_FAILED -> errorLabel(note.error)
         else -> R.string.status_waiting
     }
 

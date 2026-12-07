@@ -29,6 +29,7 @@ internal class Transcriber(
     /** A note has its text now: told once it is saved as done. */
     private val onFinished: (String) -> Unit = {},
     private val busyGiveUpMs: Long = BUSY_GIVE_UP_MS,
+    private val unreachableGiveUpMs: Long = UNREACHABLE_GIVE_UP_MS,
     /** Before each second of sound goes to Govorun: a hot phone waits here, a warm one goes at the pace of speech. */
     private val pace: suspend () -> Unit = {},
 ) {
@@ -195,6 +196,7 @@ internal class Transcriber(
     ): Outcome.Text? {
         var attempt = 0
         val waitingSince = System.nanoTime()
+        var firstUnreachableAt = 0L
         // What a stopped app left as its last checkpoint becomes the note's text, and recognition goes on from there.
         promoteCheckpoint(dir)
         fun resumeAt() = runCatching { JSONObject(File(dir, "meta.json").readText()).optLong("resumeAtMs") }.getOrDefault(0L)
@@ -204,7 +206,12 @@ internal class Transcriber(
             if (dir.name in yielding) return giveWay(dir, feed)
             when (val outcome = recognizer.recognize(pcm, feed)) {
                 is Outcome.Text -> return outcome
+                Outcome.TimedOut -> {
+                    if (dir.isDirectory) keepHeard(dir, feed)
+                    return fail(dir, "timed_out")
+                }
                 Outcome.Busy -> {
+                    firstUnreachableAt = 0L
                     // Govorun took the engine back part-way (the owner's dictation, another app): what was heard stays, and the
                     // next try goes on from the last whole phrase instead of from the start of an hour-long file.
                     if (dir.isDirectory) keepHeard(dir, feed)
@@ -221,12 +228,17 @@ internal class Transcriber(
                     feed = NoteFeed(dir, resumeAt())
                     // Govorun died, cannot be started or does not answer (some phones stop it in the background): the sound is
                     // safe on the phone, so wait and try again; after a long wait the note says so and offers "recognize" again.
-                    if (attempt == 0) onEvent("unreachable")
-                    if ((System.nanoTime() - waitingSince) / 1_000_000 > busyGiveUpMs) return fail(dir, "unreachable")
+                    val now = System.nanoTime()
+                    if (firstUnreachableAt == 0L) {
+                        firstUnreachableAt = now
+                        onEvent("unreachable")
+                    }
+                    if ((now - firstUnreachableAt) / 1_000_000 >= unreachableGiveUpMs) return fail(dir, "unreachable")
                     NoteStore.updateMeta(dir) { put("error", "unreachable") }
                     withTimeoutOrNull(pauseMs(attempt++)) { wake.receive() }
                 }
                 Outcome.NeedsAuthorization -> return fail(dir, "needs_authorization")
+                Outcome.CompanionAccessDenied -> return fail(dir, "companion_denied")
                 Outcome.NotInstalled -> return fail(dir, "not_installed")
                 Outcome.ModelUnavailable -> return fail(dir, "model_unavailable")
                 is Outcome.Failed ->
@@ -381,6 +393,7 @@ internal class Transcriber(
         const val CHECKPOINT_MS = 60_000L
         const val CHECKPOINT_DIR = "checkpoint"
         const val BUSY_GIVE_UP_MS = 30L * 60 * 1_000
+        const val UNREACHABLE_GIVE_UP_MS = 25_000L
         const val SLICE_BYTES = 60L * NoteStore.BYTES_PER_SECOND
 
         /** A rest this short (half a second) is not worth a file of its own. */

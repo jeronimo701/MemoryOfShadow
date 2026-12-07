@@ -15,8 +15,3 @@ keystore.properties
 .idea/
 .DS_Store
 .kotlin/
-
-# Release files belong in GitHub Releases
-*.zip
-artifacts/
-.inspect/
