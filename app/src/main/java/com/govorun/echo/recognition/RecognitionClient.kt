@@ -388,7 +388,7 @@ class RecognitionClient(
         val component = resolveProvider() ?: return unavailable(
             if (ShadowRecognitionProvider.isPresent(appContext)) Outcome.CompanionAccessDenied else Outcome.NotInstalled,
         )
-        if (appContext.checkSelfPermission(ShadowRecognitionProvider.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+        if (appContext.checkSelfPermission(component.permission) != PackageManager.PERMISSION_GRANTED) {
             return unavailable(Outcome.CompanionAccessDenied)
         }
         val bound = CompletableDeferred<IRecognitionService>()
@@ -418,7 +418,7 @@ class RecognitionClient(
         val started =
             runCatching {
                 appContext.bindService(
-                    Intent(SERVICE_ACTION).setComponent(component),
+                    component.intent(),
                     connection,
                     Context.BIND_AUTO_CREATE,
                 )
@@ -441,7 +441,7 @@ class RecognitionClient(
         }
     }
 
-    private fun resolveProvider(): ComponentName? = ShadowRecognitionProvider.resolve(appContext)
+    private fun resolveProvider(): ShadowRecognitionProvider.Companion? = ShadowRecognitionProvider.resolve(appContext)
 
     private companion object {
         const val SERVICE_ACTION = ShadowRecognitionProvider.SERVICE_ACTION

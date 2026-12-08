@@ -97,7 +97,7 @@ internal class LiveSession(
         main.postDelayed(waitForReady, READY_TIMEOUT_MS)
         val bound =
             runCatching {
-                appContext.bindService(Intent(ShadowRecognitionProvider.SERVICE_ACTION).setComponent(component), link, Context.BIND_AUTO_CREATE)
+                appContext.bindService(component.intent(), link, Context.BIND_AUTO_CREATE)
             }.getOrDefault(false)
         if (!bound) fail("bind_failed")
     }

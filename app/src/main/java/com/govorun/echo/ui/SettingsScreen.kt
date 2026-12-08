@@ -119,6 +119,7 @@ internal fun SettingsScreen(
                 item {
                     SettingsSection("", showTitle = false) {
                         MicrophoneSetting()
+                        ShadowProviderSetting()
                         if (com.govorun.echo.BuildConfig.HAS_HOTKEY) {
                             if (state.serviceEnabled) {
                                 SwitchRow(PhosphorIcons.Regular.SpeakerHigh, R.string.settings_hotkey_switch, R.string.settings_hotkey_switch_text, state.hotkeyEnabled, actions.onHotkey)
@@ -252,3 +253,43 @@ internal fun SwitchRow(
     onCheckedChange = onChange,
     icon = icon,
 )
+
+
+@Composable
+private fun ShadowProviderSetting() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val provider = com.govorun.echo.recognition.ShadowRecognitionProvider
+    var choice by remember { mutableStateOf(provider.choice(context)) }
+    var sheet by remember { mutableStateOf(false) }
+    val labels = mapOf(
+        com.govorun.echo.recognition.ShadowRecognitionProvider.Choice.AUTO to R.string.note_provider_auto,
+        com.govorun.echo.recognition.ShadowRecognitionProvider.Choice.FIRST to R.string.note_provider_first,
+        com.govorun.echo.recognition.ShadowRecognitionProvider.Choice.SECOND to R.string.note_provider_second,
+    )
+    val active = provider.resolve(context, choice)
+    val status = when (provider.availability(context, choice)) {
+        com.govorun.echo.recognition.ShadowRecognitionProvider.Availability.READY -> {
+            val first = active == com.govorun.echo.recognition.ShadowRecognitionProvider.Companion.FIRST
+            val label = stringResource(if (first) R.string.note_provider_first else R.string.note_provider_second)
+            stringResource(R.string.note_provider_active, label)
+        }
+        com.govorun.echo.recognition.ShadowRecognitionProvider.Availability.MISSING -> stringResource(R.string.note_provider_missing)
+        com.govorun.echo.recognition.ShadowRecognitionProvider.Availability.INCOMPATIBLE -> stringResource(R.string.note_provider_incompatible)
+    }
+    SettingsLinkRow(
+        PhosphorIcons.Regular.Microphone,
+        stringResource(R.string.note_provider_title),
+        stringResource(labels.getValue(choice)) + " · " + status,
+        onClick = { sheet = true },
+    )
+    if (sheet) {
+        ProductChoiceSheet(
+            title = stringResource(R.string.note_provider_title),
+            selected = choice,
+            options = labels.keys.toList(),
+            optionLabel = { context.getString(labels.getValue(it)) },
+            onSelected = { provider.choose(context, it); choice = it },
+            onDismissRequest = { sheet = false },
+        )
+    }
+}

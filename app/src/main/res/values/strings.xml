@@ -1121,4 +1121,11 @@
     <string name="folder_once_markdown_short">Разово сохранить выбранные заметки для Obsidian</string>
     <string name="folder_once_markdown_summary">Используйте, если вам нужны файлы Markdown вне блокнота. Выбранные заметки сохранятся в одном ZIP без шифрования.</string>
     <string name="onb_open_shadow">Открыть Тень Евы</string>
+    <string name="note_provider_title">Кто распознаёт записи</string>
+    <string name="note_provider_auto">Авто</string>
+    <string name="note_provider_first">Тень Евы 1.x</string>
+    <string name="note_provider_second">Тень Евы 2.0</string>
+    <string name="note_provider_active">Доступна: %1$s</string>
+    <string name="note_provider_missing">Выбранная Тень не установлена или отключена</string>
+    <string name="note_provider_incompatible">Нет доступа. Проверь версию и подпись</string>
 </resources>
