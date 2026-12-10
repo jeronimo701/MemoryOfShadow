@@ -31,9 +31,13 @@
 
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
+    <permission android:name="${applicationId}.permission.QUICK_NOTE" android:protectionLevel="signature" />
+
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="ru.nanospora.evashadow" />
         <package android:name="ru.nanospora.evashadow2" />
+        <package android:name="ru.nanospora.evashadow2.qa" />
         <intent><action android:name="android.intent.action.SET_TIMER" /></intent>
         <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
         <intent><action android:name="android.intent.action.CREATE_REMINDER" /></intent>
@@ -56,6 +60,7 @@
         android:label="${launcherLabel}"
         android:supportsRtl="true"
         android:theme="@style/Theme.Echo">
+        <provider android:name=".notes.FairyQuickNoteProvider" android:authorities="${applicationId}.quick-note" android:exported="true" android:readPermission="${applicationId}.permission.QUICK_NOTE" android:writePermission="${applicationId}.permission.QUICK_NOTE" />
         <activity android:name=".ui.FileExportActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".ui.TransferActivity" android:exported="false" android:configChanges="orientation|screenSize" />
 

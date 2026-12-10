@@ -48,6 +48,8 @@ import com.adamglin.phosphoricons.regular.Waveform
 import com.adamglin.phosphoricons.regular.XCircle
 import com.govorun.echo.AppSettings
 import com.govorun.echo.R
+import com.govorun.echo.recognition.ShadowRecognitionProvider
+import com.govorun.echo.recognition.ShadowRecognitionProvider.Engine
 import com.product.ui.ProductChoiceSheet
 import com.product.ui.ProductDivider
 import com.product.ui.ProductSectionItem
@@ -119,7 +121,6 @@ internal fun SettingsScreen(
                 item {
                     SettingsSection("", showTitle = false) {
                         MicrophoneSetting()
-                        ShadowProviderSetting()
                         if (com.govorun.echo.BuildConfig.HAS_HOTKEY) {
                             if (state.serviceEnabled) {
                                 SwitchRow(PhosphorIcons.Regular.SpeakerHigh, R.string.settings_hotkey_switch, R.string.settings_hotkey_switch_text, state.hotkeyEnabled, actions.onHotkey)
@@ -128,6 +129,9 @@ internal fun SettingsScreen(
                             }
                         }
                         SettingsLinkRow(PhosphorIcons.Regular.SquaresFour, stringResource(R.string.settings_tile_title), onClick = actions.onAddTile)
+                        RecorderAssistantSetting()
+                        RecognitionProviderSetting()
+
                         SilenceStopSetting()
                         EmptyNotesSetting()
                     }
@@ -254,42 +258,67 @@ internal fun SwitchRow(
     icon = icon,
 )
 
-
 @Composable
-private fun ShadowProviderSetting() {
+private fun RecognitionProviderSetting() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val provider = com.govorun.echo.recognition.ShadowRecognitionProvider
-    var choice by remember { mutableStateOf(provider.choice(context)) }
+    var choice by remember { mutableStateOf(ShadowRecognitionProvider.selection(context)) }
     var sheet by remember { mutableStateOf(false) }
     val labels = mapOf(
-        com.govorun.echo.recognition.ShadowRecognitionProvider.Choice.AUTO to R.string.note_provider_auto,
-        com.govorun.echo.recognition.ShadowRecognitionProvider.Choice.FIRST to R.string.note_provider_first,
-        com.govorun.echo.recognition.ShadowRecognitionProvider.Choice.SECOND to R.string.note_provider_second,
+        Engine.AUTO to R.string.recognition_provider_auto,
+        Engine.FIRST to R.string.recognition_provider_first,
+        Engine.SECOND to R.string.recognition_provider_second,
     )
-    val active = provider.resolve(context, choice)
-    val status = when (provider.availability(context, choice)) {
-        com.govorun.echo.recognition.ShadowRecognitionProvider.Availability.READY -> {
-            val first = active == com.govorun.echo.recognition.ShadowRecognitionProvider.Companion.FIRST
-            val label = stringResource(if (first) R.string.note_provider_first else R.string.note_provider_second)
-            stringResource(R.string.note_provider_active, label)
-        }
-        com.govorun.echo.recognition.ShadowRecognitionProvider.Availability.MISSING -> stringResource(R.string.note_provider_missing)
-        com.govorun.echo.recognition.ShadowRecognitionProvider.Availability.INCOMPATIBLE -> stringResource(R.string.note_provider_incompatible)
-    }
-    SettingsLinkRow(
-        PhosphorIcons.Regular.Microphone,
-        stringResource(R.string.note_provider_title),
-        stringResource(labels.getValue(choice)) + " · " + status,
-        onClick = { sheet = true },
-    )
+    val title = stringResource(R.string.recognition_provider_title)
+    SettingsLinkRow(PhosphorIcons.Regular.Waveform, title,
+        value = stringResource(labels.getValue(choice)), onClick = { sheet = true })
     if (sheet) {
         ProductChoiceSheet(
-            title = stringResource(R.string.note_provider_title),
+            title = title,
             selected = choice,
-            options = labels.keys.toList(),
+            options = Engine.entries,
             optionLabel = { context.getString(labels.getValue(it)) },
-            onSelected = { provider.choose(context, it); choice = it },
+            onSelected = {
+                ShadowRecognitionProvider.select(context, it)
+                choice = it
+                sheet = false
+            },
             onDismissRequest = { sheet = false },
         )
+    }
+}
+
+@Composable
+private fun RecorderAssistantSetting() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val role = context.getSystemService(android.app.role.RoleManager::class.java)
+    val roleName = android.app.role.RoleManager.ROLE_ASSISTANT
+    var held by remember { mutableStateOf(role?.isRoleHeld(roleName) == true) }
+    var showHelp by remember { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner, role) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) held = role?.isRoleHeld(roleName) == true
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    SettingsLinkRow(PhosphorIcons.Regular.SquaresFour, stringResource(R.string.settings_recorder_assistant),
+        value = if (held) stringResource(R.string.settings_recorder_assistant_active) else null,
+        onClick = {
+            // Some devices silently return an assistant-role request without offering a choice.
+            // Go directly to Android's own assistant page; the user still makes the selection.
+            showHelp = !sequenceOf(
+                "android.settings.VOICE_INPUT_SETTINGS",
+                android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
+            ).any { action ->
+                runCatching {
+                    context.startActivity(android.content.Intent(action)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.isSuccess
+            }
+        }
+    )
+    if (showHelp) {
+        Text(stringResource(R.string.settings_recorder_assistant_help), style = MaterialTheme.typography.bodySmall)
     }
 }

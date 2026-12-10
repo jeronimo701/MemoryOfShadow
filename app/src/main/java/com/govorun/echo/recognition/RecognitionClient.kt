@@ -322,7 +322,7 @@ class RecognitionClient(
         }
     }
 
-    private var sharedEngineCache: Pair<Long, Boolean>? = null
+    private var sharedEngineCache: Triple<ComponentName, Long, Boolean>? = null
 
     suspend fun supportsFileSpeechFilter(): Boolean =
         withService({ false }) { service, _ -> supportsFileSpeechFilter(service.capabilities) }
@@ -333,9 +333,10 @@ class RecognitionClient(
      */
     suspend fun supportsSharedEngine(): Boolean {
         val now = System.currentTimeMillis()
-        sharedEngineCache?.takeIf { now - it.first < SHARED_ENGINE_CACHE_MS }?.let { return it.second }
+        val provider = ShadowRecognitionProvider.resolve(appContext) ?: return false
+        sharedEngineCache?.takeIf { it.first == provider && now - it.second < SHARED_ENGINE_CACHE_MS }?.let { return it.third }
         val shared = withService({ false }) { service, _ -> service.capabilities and CAPABILITY_SHARED_ENGINE != 0 }
-        sharedEngineCache = now to shared
+        if (ShadowRecognitionProvider.resolve(appContext) == provider) sharedEngineCache = Triple(provider, now, shared)
         return shared
     }
 
@@ -388,9 +389,6 @@ class RecognitionClient(
         val component = resolveProvider() ?: return unavailable(
             if (ShadowRecognitionProvider.isPresent(appContext)) Outcome.CompanionAccessDenied else Outcome.NotInstalled,
         )
-        if (appContext.checkSelfPermission(component.permission) != PackageManager.PERMISSION_GRANTED) {
-            return unavailable(Outcome.CompanionAccessDenied)
-        }
         val bound = CompletableDeferred<IRecognitionService>()
         val lost = CompletableDeferred<Unit>()
         val connection =
@@ -418,7 +416,7 @@ class RecognitionClient(
         val started =
             runCatching {
                 appContext.bindService(
-                    component.intent(),
+                    ShadowRecognitionProvider.bindIntent(component),
                     connection,
                     Context.BIND_AUTO_CREATE,
                 )
@@ -441,11 +439,9 @@ class RecognitionClient(
         }
     }
 
-    private fun resolveProvider(): ShadowRecognitionProvider.Companion? = ShadowRecognitionProvider.resolve(appContext)
+    private fun resolveProvider(): ComponentName? = ShadowRecognitionProvider.resolve(appContext)
 
     private companion object {
-        const val SERVICE_ACTION = ShadowRecognitionProvider.SERVICE_ACTION
-        const val PROVIDER_PACKAGE = ShadowRecognitionProvider.PACKAGE
         const val PROTOCOL_VERSION = 1
         const val AUTHORIZED = 1
         const val SAMPLE_RATE = 16_000

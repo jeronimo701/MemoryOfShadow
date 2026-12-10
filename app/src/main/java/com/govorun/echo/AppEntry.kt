@@ -31,6 +31,7 @@ internal object AppEntry {
     const val TILE_RECORDING_EXTRA = "echo_tile_recording"
     const val LOCKED_SHADE_RECORDING_EXTRA = "echo_locked_shade_recording"
     const val WIDGET_RECORDING_EXTRA = "echo_widget_recording"
+    const val ASSIST_RECORDING_EXTRA = "echo_assist_recording"
 
     fun intent(context: Context): Intent = requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName)) { "no launcher activity" }
 }

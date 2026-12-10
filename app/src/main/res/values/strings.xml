@@ -1,4 +1,18 @@
 <resources>
+    <string name="read_note_open">Озвучить</string>
+    <string name="read_note_from_start">С начала</string>
+    <string name="read_note_stop">Стоп</string>
+    <string name="read_note_back">К заметке</string>
+    <string name="read_note_hint">Тапни по предложению, чтобы читать с него.</string>
+    <string name="read_note_preparing">Подключаю офлайн-голос…</string>
+    <string name="read_note_unavailable">Нет русского офлайн-голоса. Загрузи его в настройках синтеза речи Android.</string>
+    <string name="read_note_failed">Озвучку не удалось начать. Текст заметки сохранён.</string>
+    <string name="settings_recorder_assistant_active">Выбрана</string>
+    <string name="settings_recorder_assistant_help">Откройте настройки Android → Приложения → Приложения по умолчанию → Цифровой помощник. Выберите «Память Тени».</string>
+    <string name="recognition_provider_title">Движок расшифровки</string>
+    <string name="recognition_provider_auto">Авто</string>
+    <string name="recognition_provider_first">Тень Евы 1.x</string>
+    <string name="recognition_provider_second">Тень Евы 2.0</string>
     <string name="import_recognition_mode">Распознавание файлов</string>
     <string name="error_file_filter_unsupported">В этой версии Тени быстрый режим недоступен. Обновите Тень Евы и повторите распознавание.</string>
     <string name="import_recognition_full">Полное</string>
@@ -147,7 +161,7 @@
     <string name="setup_mic_title">Нужен микрофон</string>
     <string name="setup_mic_text">Без разрешения запись невозможна.</string>
     <string name="setup_govorun_missing_title">Нужна Тень Евы</string>
-    <string name="setup_govorun_missing_text">Для расшифровки установите Тень Евы 0.3.0 или новее. Звук уже сохранённых заметок останется на телефоне.</string>
+    <string name="setup_govorun_missing_text">Для расшифровки подойдёт Тень Евы 2.0 или первая Тень Евы версии 0.3.0 и новее. Звук уже сохранённых заметок останется на телефоне.</string>
     <string name="setup_govorun_access_title">Подключение к Тени</string>
     <string name="setup_govorun_access_text">Установите блокнот и Тень из одного комплекта.</string>
     <string name="setup_govorun_model_title">Модель речи не готова</string>
@@ -304,7 +318,7 @@
     <string name="onb_welcome_body">Память Тени записывает голос, расшифровывает речь и сохраняет звук рядом с текстом.</string>
     <string name="onb_welcome_note">Для офлайн-расшифровки проверьте, что установлена Тень Евы 0.3.0 или новее и в ней загружена модель.</string>
     <string name="onb_govorun_title">Нужна Тень Евы</string>
-    <string name="onb_govorun_body">Установите Тень Евы 0.3.0 или новее. Она расшифровывает записи офлайн, а блокноту не нужна отдельная модель.</string>
+    <string name="onb_govorun_body">Установите Тень Евы 2.0 или первую Тень Евы версии 0.3.0 и новее. Она расшифровывает записи офлайн, а блокноту не нужна отдельная модель.</string>
     <string name="onb_govorun_ready">Тень подключена</string>
     <string name="onb_govorun_missing">Тень Евы не найдена</string>
     <string name="onb_govorun_old">Обновите Тень Евы до 0.3.0 или новее, затем вернитесь сюда.</string>
@@ -340,9 +354,10 @@
     <string name="onb_selftest">Проверить распознавание</string>
     <string name="onb_selftest_ok">Работает: «%1$s»</string>
     <string name="onb_selftest_fail">Проверьте в настройках Тени, что выбрана и загружена модель речи.</string>
-    <string name="tile_label">Память Тени</string>
+    <string name="tile_label">Записать мысль</string>
     <string name="tile_idle">Записать</string>
-    <string name="settings_tile_title">Добавить плитку «Память Тени»</string>
+    <string name="settings_tile_title">Добавить плитку «Записать мысль»</string>
+    <string name="settings_recorder_assistant">Выбрать ассистентом телефона</string>
     <string name="settings_tile_text">Запись из шторки. Убрать плитку можно в режиме редактирования шторки.</string>
     <string name="widget_appearance_title">Виджет записи</string>
     <string name="widget_preview">Предпросмотр виджета</string>
@@ -1121,11 +1136,4 @@
     <string name="folder_once_markdown_short">Разово сохранить выбранные заметки для Obsidian</string>
     <string name="folder_once_markdown_summary">Используйте, если вам нужны файлы Markdown вне блокнота. Выбранные заметки сохранятся в одном ZIP без шифрования.</string>
     <string name="onb_open_shadow">Открыть Тень Евы</string>
-    <string name="note_provider_title">Кто распознаёт записи</string>
-    <string name="note_provider_auto">Авто</string>
-    <string name="note_provider_first">Тень Евы 1.x</string>
-    <string name="note_provider_second">Тень Евы 2.0</string>
-    <string name="note_provider_active">Доступна: %1$s</string>
-    <string name="note_provider_missing">Выбранная Тень не установлена или отключена</string>
-    <string name="note_provider_incompatible">Нет доступа. Проверь версию и подпись</string>
 </resources>

@@ -186,7 +186,17 @@ internal fun MainActivity.App() {
                 }
             }
         }
-        LaunchedEffect(resumes, changes) {
+        val recognitionProvider = com.govorun.echo.recognition.ShadowRecognitionProvider
+        val providerPrefs = remember { recognitionProvider.preferences(this@App) }
+        var providerChoice by remember { mutableStateOf(recognitionProvider.selection(this@App)) }
+        DisposableEffect(providerPrefs) {
+            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == recognitionProvider.SETTING) providerChoice = recognitionProvider.selection(this@App)
+            }
+            providerPrefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { providerPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        LaunchedEffect(resumes, changes, providerChoice) {
             // Package lookups, signature hashing and Binder calls must stay off the main thread.
             val (version, state) =
                 withContext(Dispatchers.IO) {

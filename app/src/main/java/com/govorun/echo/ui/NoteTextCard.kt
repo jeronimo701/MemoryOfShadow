@@ -90,6 +90,7 @@ internal fun NoteTextCard(
     LaunchedEffect(playing) { if (playing) follow = true }
     val readingStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp)
     var naming by remember(note.id) { mutableStateOf(false) }
+    var readingOffline by remember(note.id) { mutableStateOf(false) }
     val voiceNote = note.mode != NoteText.MODE
     val bodyAvailable = !note.isInProgress() && (note.state == NoteStore.STATE_DONE || note.state == NoteStore.STATE_FAILED || !voiceNote)
     var showTranscript by rememberSaveable(note.id) { mutableStateOf(note.body == null) }
@@ -198,7 +199,14 @@ internal fun NoteTextCard(
                 }
                 else -> ReadingText(note, player, actions, readingStyle, find)
             }
-            if (bodyAvailable) MarkdownNoteEditor(note, textDraft, actions.onChanged) {
+            val readable = note.body?.takeIf { it.isNotBlank() } ?: note.text
+            val canReadOffline = !voiceNote && !textDraft && readable.isNotBlank()
+            if (bodyAvailable && canReadOffline && !readingOffline) {
+                TextButton(onClick = { readingOffline = true }) { Text(stringResource(R.string.read_note_open)) }
+            }
+            if (bodyAvailable && canReadOffline && readingOffline) {
+                OfflineReadPanel(readable, readingStyle) { readingOffline = false }
+            } else if (bodyAvailable) MarkdownNoteEditor(note, textDraft, actions.onChanged) {
                 NoteTextHeader(note, actions, onEditing = { naming = it })
             }
             GovorunProblem(note, actions)

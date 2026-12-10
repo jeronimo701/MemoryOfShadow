@@ -189,7 +189,7 @@ private fun NoteScreenContent(
         }
     }
     val textOnly = note.audio.isEmpty() && note.state == NoteStore.STATE_DONE
-    val textDraft = textOnly && remember(note.id) { NoteText.isDraft(NoteStore.root(context), note.id) }
+    val textDraft = textOnly && remember(note.id, note.body, note.text) { NoteText.isDraft(NoteStore.root(context), note.id) }
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,

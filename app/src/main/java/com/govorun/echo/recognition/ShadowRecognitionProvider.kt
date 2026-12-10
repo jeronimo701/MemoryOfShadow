@@ -5,76 +5,62 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 
-/** Only explicitly known, signature-matched local companions may receive note audio. */
+/** Only the two known, same-signature local Shadow companions. */
 internal object ShadowRecognitionProvider {
-    const val PACKAGE = "ru.nanospora.evashadow"
-    const val SERVICE_ACTION = "ru.nanospora.evashadow.notebook.RECOGNITION"
-    private const val PREFS = "shadow_note_provider"
-    private const val CHOICE = "choice"
+    private data class Provider(val pkg: String) {
+        val permission = "$pkg.permission.NOTE_RECOGNITION"
+        val action = "$pkg.notebook.RECOGNITION"
+        val component = ComponentName(pkg, "$pkg.NoteRecognitionService")
+    }
+    // Keep a working first generation as the default for existing notebook installs.
+    private val providers = listOf(Provider("ru.nanospora.evashadow"), Provider("ru.nanospora.evashadow2"))
 
-    enum class Choice { AUTO, FIRST, SECOND }
-    enum class Availability { READY, MISSING, INCOMPATIBLE }
-
-    internal enum class Companion(val packageId: String) {
-        FIRST(PACKAGE),
-        SECOND("ru.nanospora.evashadow2");
-        val component get() = ComponentName(packageId, "$packageId.NoteRecognitionService")
-        val permission get() = "$packageId.permission.NOTE_RECOGNITION"
-        fun intent() = Intent("$packageId.notebook.RECOGNITION").setComponent(component)
+    enum class Engine { AUTO, FIRST, SECOND }
+    const val SETTING = "transcription_provider"
+    fun preferences(context: Context) = context.getSharedPreferences("shadow_recognition", Context.MODE_PRIVATE)
+    fun selection(context: Context): Engine = runCatching {
+        Engine.valueOf(preferences(context).getString(SETTING, "AUTO") ?: "AUTO")
+    }.getOrDefault(Engine.AUTO)
+    fun select(context: Context, engine: Engine) {
+        preferences(context).edit().putString(SETTING, engine.name).apply()
+    }
+    private fun candidates(context: Context) = when (selection(context)) {
+        Engine.AUTO -> providers
+        Engine.FIRST -> listOf(providers[0])
+        Engine.SECOND -> listOf(providers[1])
     }
 
-    fun choice(context: Context): Choice =
-        runCatching { Choice.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CHOICE, Choice.AUTO.name)!!) }
-            .getOrDefault(Choice.AUTO)
-
-    fun choose(context: Context, choice: Choice) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CHOICE, choice.name).apply()
-    }
-
-    private fun candidates(choice: Choice) = when (choice) {
-        Choice.AUTO -> listOf(Companion.FIRST, Companion.SECOND)
-        Choice.FIRST -> listOf(Companion.FIRST)
-        Choice.SECOND -> listOf(Companion.SECOND)
-    }
-
-    private fun present(context: Context, candidate: Companion): Boolean =
-        runCatching { context.packageManager.getApplicationInfo(candidate.packageId, 0).enabled }.getOrDefault(false)
-
-    fun isPresent(context: Context): Boolean = candidates(choice(context)).any { present(context, it) }
+    fun isPresent(context: Context): Boolean = candidates(context).any { version(context, it) != null }
 
     fun installedVersion(context: Context): String? =
-        resolve(context)?.let { candidate ->
-            runCatching { context.packageManager.getPackageInfo(candidate.packageId, 0).versionName }.getOrNull()
-        }
+        resolve(context)?.let { found -> providers.firstOrNull { it.component == found } }
+            ?.let { version(context, it) }
+            ?: candidates(context).firstNotNullOfOrNull { if (trusted(context, it)) version(context, it) else null }
 
-    fun resolve(context: Context, choice: Choice = choice(context)): Companion? =
-        candidates(choice).firstOrNull { candidate ->
-            if (!present(context, candidate)) return@firstOrNull false
-            runCatching {
-                val pm = context.packageManager
-                if (pm.checkSignatures(context.packageName, candidate.packageId) != PackageManager.SIGNATURE_MATCH) return@runCatching false
-                val info = pm.getServiceInfo(candidate.component, 0)
-                val permission = pm.getPermissionInfo(candidate.permission, 0)
-                info.enabled && info.applicationInfo.enabled && info.exported &&
-                    info.permission == candidate.permission && permission.packageName == candidate.packageId &&
-                    (permission.protection and android.content.pm.PermissionInfo.PROTECTION_MASK_BASE) == android.content.pm.PermissionInfo.PROTECTION_SIGNATURE &&
-                    context.checkSelfPermission(candidate.permission) == PackageManager.PERMISSION_GRANTED
-            }.getOrDefault(false)
-        }
+    private fun version(context: Context, provider: Provider): String? =
+        runCatching { context.packageManager.getPackageInfo(provider.pkg, 0).versionName }.getOrNull()
 
-    fun availability(context: Context, choice: Choice): Availability = when {
-        resolve(context, choice) != null -> Availability.READY
-        candidates(choice).any { present(context, it) } -> Availability.INCOMPATIBLE
-        else -> Availability.MISSING
+    fun resolve(context: Context): ComponentName? = candidates(context).firstNotNullOfOrNull { provider ->
+        if (!trusted(context, provider) || context.checkSelfPermission(provider.permission) != PackageManager.PERMISSION_GRANTED)
+            return@firstNotNullOfOrNull null
+        runCatching {
+            val info = context.packageManager.getServiceInfo(provider.component, 0)
+            provider.component.takeIf { info.enabled && info.exported && info.permission == provider.permission }
+        }.getOrNull()
     }
 
+    fun bindIntent(component: ComponentName): Intent =
+        Intent(providers.first { it.component == component }.action).setComponent(component)
+
     fun open(context: Context): Boolean = runCatching {
-        val candidate = resolve(context) ?: candidates(choice(context)).firstOrNull {
-            present(context, it) && context.packageManager.checkSignatures(context.packageName, it.packageId) == PackageManager.SIGNATURE_MATCH
-        } ?: return@runCatching false
-        val intent = context.packageManager.getLaunchIntentForPackage(candidate.packageId) ?: return@runCatching false
+        val pkg = resolve(context)?.packageName
+            ?: candidates(context).firstOrNull { trusted(context, it) }?.pkg ?: return@runCatching false
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return@runCatching false
         if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+
+    private fun trusted(context: Context, provider: Provider): Boolean =
+        context.packageManager.checkSignatures(context.packageName, provider.pkg) == PackageManager.SIGNATURE_MATCH
 }

@@ -18,7 +18,7 @@ internal class CaptureSession(private val context: Context, private val scope: C
     private val existingOnly: Boolean, private val mode: String, alreadyAttempted: Boolean = false,
     private val onSettled: (failed: Boolean) -> Unit, private val onFinished: () -> Unit,
     private val onActivityRequired: (() -> Unit)? = null, focusWaitMs: Long = 5_000,
-    val purpose: CapturePurpose = CapturePurpose.NOTE) {
+    val purpose: CapturePurpose = CapturePurpose.NOTE, private val startWaitMs: Long = 5_000) {
     var attempted by mutableStateOf(alreadyAttempted)
         private set
     var failed by mutableStateOf(false)
@@ -56,7 +56,7 @@ internal class CaptureSession(private val context: Context, private val scope: C
         }
         if (RecordingBus.state.value is RecordingState.Idle) { fail(); return }
         watching = scope.launch {
-            var state = withTimeoutOrNull(5_000) { RecordingBus.state.first { it !is RecordingState.Starting } }
+            var state = withTimeoutOrNull(startWaitMs) { RecordingBus.state.first { it !is RecordingState.Starting } }
             if (state == null) { stop(); fail(); return@launch }
             if (state is RecordingState.Recording) {
                 Log.i("RecordTile", "event=tile_card_recording")

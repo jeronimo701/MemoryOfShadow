@@ -97,10 +97,13 @@ class TileRecordingActivity : ComponentActivity() {
         fromTile = intent.getBooleanExtra(AppEntry.TILE_RECORDING_EXTRA, false)
         setShowWhenLocked(fromTile)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val fromAssistant = intent.getBooleanExtra(AppEntry.ASSIST_RECORDING_EXTRA, false)
         session = CaptureSession(this, lifecycleScope, intent.getBooleanExtra("recording_existing_only", false),
             intent.getStringExtra("recording_mode")?.takeIf { it == RecordingService.MODE_NOTE } ?: RecordingService.MODE_LONG, attempted,
             onSettled = { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }, onFinished = { closing = true },
-            purpose = CapturePurpose.of(intent.getStringExtra(CapturePurpose.FIELD)))
+            focusWaitMs = if (fromAssistant) 25_000 else 5_000,
+            purpose = CapturePurpose.of(intent.getStringExtra(CapturePurpose.FIELD)),
+            startWaitMs = if (fromAssistant) 15_000 else 5_000)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
