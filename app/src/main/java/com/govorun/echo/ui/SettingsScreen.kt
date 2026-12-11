@@ -271,6 +271,9 @@ private fun RecognitionProviderSetting() {
     val title = stringResource(R.string.recognition_provider_title)
     SettingsLinkRow(PhosphorIcons.Regular.Waveform, title,
         value = stringResource(labels.getValue(choice)), onClick = { sheet = true })
+    SettingsLinkRow(PhosphorIcons.Regular.Waveform, "Офлайн-модели речи", onClick = {
+        context.startActivity(android.content.Intent(context, com.govorun.echo.recognition.SpeechSetupActivity::class.java))
+    })
     if (sheet) {
         ProductChoiceSheet(
             title = title,

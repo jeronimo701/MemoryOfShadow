@@ -117,7 +117,7 @@ class RecognitionClient(
     private val appContext = context.applicationContext
 
     override suspend fun recognize(file: File): Outcome =
-        when (val outcome = recognizeOnce(file)) {
+        when (val outcome = NotebookLocalSpeech.recognize(appContext, file, null) ?: recognizeOnce(file)) {
             // A Govorun that cannot be reached is not a failure of the recording: it is waited for, like a busy one.
             is Outcome.Failed -> if (outcome.code == FAILED_BIND || outcome.code == FAILED_BINDER) Outcome.Unreachable else outcome
             else -> outcome
@@ -127,7 +127,7 @@ class RecognitionClient(
         file: File,
         feed: RecognitionFeed,
     ): Outcome =
-        when (val outcome = recognizeOnce(file, feed)) {
+        when (val outcome = NotebookLocalSpeech.recognize(appContext, file, feed) ?: recognizeOnce(file, feed)) {
             is Outcome.Failed -> if (outcome.code == FAILED_BIND || outcome.code == FAILED_BINDER) Outcome.Unreachable else outcome
             else -> outcome
         }
@@ -342,11 +342,12 @@ class RecognitionClient(
 
     /** Version of the installed Govorun package, even if it is too old to offer the API; null if absent. */
     fun installedVersion(): String? =
-        ShadowRecognitionProvider.installedVersion(appContext)
+        NotebookLocalSpeech.preferredVersion(appContext) ?: ShadowRecognitionProvider.installedVersion(appContext)
 
     /** Whether Govorun is present and has approved this app, without recognizing anything. */
     suspend fun status(): Outcome =
-        withService({ it }) { service, _ ->
+        if (NotebookLocalSpeech.hasPreferred(appContext)) Outcome.Text("")
+        else withService({ it }) { service, _ ->
             when {
                 service.protocolVersion != PROTOCOL_VERSION -> Outcome.Failed(FAILED_PROTOCOL)
                 service.getAuthorizationStatus(appContext.packageName) != AUTHORIZED -> Outcome.NeedsAuthorization

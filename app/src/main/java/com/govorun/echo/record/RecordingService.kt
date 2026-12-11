@@ -183,7 +183,7 @@ class RecordingService : Service() {
     private fun capturePrepared(record: AudioRecord, prepared: PreparedCapture, input: RecordingMicrophone, purpose: CapturePurpose) {
         val (noteId, dir, startedAtMs) = prepared
         RecordingBus.liveProblem.value = null
-        val recognition = CaptureRecognition(this, dir)
+        val recognition = CaptureRecognition(this, dir, preferFairyLive = purpose == CapturePurpose.COMMAND)
         this.recognition = recognition
         recognition.start()
         Journal.add(this, Journal.RECORDING, getString(R.string.journal_rec_started, if (currentMode == MODE_NOTE) getString(R.string.journal_mode_note) else getString(R.string.journal_mode_long)))

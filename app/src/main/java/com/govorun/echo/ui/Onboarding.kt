@@ -234,6 +234,9 @@ private fun GovorunStep(
                         OutlinedButton(onClick = actions.onSelfTest, enabled = !state.selfTestRunning) { Text(stringResource(R.string.onb_selftest)) }
                         state.selfTest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     }
+                    OutlinedButton(onClick = {
+                        context.startActivity(android.content.Intent(context, com.govorun.echo.recognition.SpeechSetupActivity::class.java))
+                    }) { Text("Офлайн-модели речи") }
                     OutlinedButton(onClick = { com.govorun.echo.recognition.ShadowRecognitionProvider.open(context); Unit }) {
                         Text(stringResource(R.string.onb_open_shadow))
                     }

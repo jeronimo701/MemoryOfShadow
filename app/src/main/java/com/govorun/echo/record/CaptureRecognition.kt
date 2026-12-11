@@ -10,7 +10,11 @@ import com.govorun.echo.recognition.LiveSession
 import java.io.File
 
 /** Owns the live preview for one recording. The PCM file remains the source for an interrupted stream. */
-internal class CaptureRecognition(private val context: Context, private val dir: File) {
+internal class CaptureRecognition(
+    private val context: Context,
+    private val dir: File,
+    private val preferFairyLive: Boolean = false,
+) {
     val speech = CaptureSpeech().also { it.reset() }
 
     @Volatile var session: LiveSession? = null
@@ -19,6 +23,8 @@ internal class CaptureRecognition(private val context: Context, private val dir:
         private set
 
     private val handler = Handler(Looper.getMainLooper())
+    private var routeResolved = false
+    private var allowFairyPreview = false
     private var generation = 0
     private var carry = ""
     private var micSilenced = false
@@ -28,7 +34,11 @@ internal class CaptureRecognition(private val context: Context, private val dir:
 
     @Synchronized
     fun start() {
-        if (!closed && session == null) connect(interim = false)
+        if (closed || routeResolved || session != null) return
+        // RecordingService calls start on its capture worker before it consumes microphone frames.
+        allowFairyPreview = preferFairyLive || !com.govorun.echo.recognition.NotebookLocalSpeech.hasPreferred(context)
+        routeResolved = true
+        if (!micSilenced) connect(interim = false)
     }
 
     @Synchronized
@@ -72,6 +82,7 @@ internal class CaptureRecognition(private val context: Context, private val dir:
     }
 
     private fun connect(interim: Boolean) {
+        if (!routeResolved || !allowFairyPreview) return
         val current = ++generation
         val stream = LiveSession(
             context,

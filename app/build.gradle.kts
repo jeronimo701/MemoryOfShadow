@@ -13,8 +13,8 @@ android {
         minSdk = 31
         testInstrumentationRunner = "com.govorun.echo.recognition.NoteBridgeChecks"
         targetSdk = 35
-        versionCode = 313
-        versionName = "0.2.10"
+        versionCode = 316
+        versionName = "0.2.12"
         // Public identifier for the Android OAuth client. The device obtains its own token.
         manifestPlaceholders["YANDEX_CLIENT_ID"] = "00000000000000000000000000000000"
         buildConfigField("String", "UPDATE_FEED", "\"\"")
@@ -67,6 +67,7 @@ android {
     }
 
     packaging.resources.excludes += "META-INF/NOTICE.md"
+    packaging.resources.merges += setOf("META-INF/LICENSE.txt", "META-INF/NOTICE.txt")
 
     androidResources {
         localeFilters += listOf("ru", "en")
@@ -127,6 +128,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(fileTree("libs") { include("*.aar", "*.jar") })
     implementation(platform("androidx.compose:compose-bom:2026.05.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

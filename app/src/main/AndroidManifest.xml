@@ -33,7 +33,11 @@
 
     <permission android:name="${applicationId}.permission.QUICK_NOTE" android:protectionLevel="signature" />
 
+    <uses-permission android:name="ru.nanospora.evabag.permission.READ_MODELS" />
+
     <queries>
+        <package android:name="ru.nanospora.evabag" />
+        <provider android:authorities="ru.nanospora.evabag.models" />
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="ru.nanospora.evashadow" />
         <package android:name="ru.nanospora.evashadow2" />
@@ -60,6 +64,7 @@
         android:label="${launcherLabel}"
         android:supportsRtl="true"
         android:theme="@style/Theme.Echo">
+        <activity android:name=".recognition.SpeechSetupActivity" android:exported="false" />
         <provider android:name=".notes.FairyQuickNoteProvider" android:authorities="${applicationId}.quick-note" android:exported="true" android:readPermission="${applicationId}.permission.QUICK_NOTE" android:writePermission="${applicationId}.permission.QUICK_NOTE" />
         <activity android:name=".ui.FileExportActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".ui.TransferActivity" android:exported="false" android:configChanges="orientation|screenSize" />
