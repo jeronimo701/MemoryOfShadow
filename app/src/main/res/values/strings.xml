@@ -152,8 +152,8 @@
     <string name="error_import_failed">не удалось прочитать файл</string>
     <string name="error_no_speech">речь не найдена</string>
     <string name="error_needs_authorization">Нет доступа к Тени Евы</string>
-    <string name="error_not_installed">Тень Евы не найдена</string>
-    <string name="error_model_unavailable">в Тени не загружена модель</string>
+    <string name="error_not_installed">Не настроена модель речи</string>
+    <string name="error_model_unavailable">нет готовой модели речи</string>
     <string name="error_busy">Тень занята</string>
     <string name="error_failed_5">речь не распознана</string>
     <string name="error_unknown">ошибка</string>
@@ -316,7 +316,7 @@
     <string name="onb_next">Далее</string>
     <string name="onb_welcome_title">Добро пожаловать</string>
     <string name="onb_welcome_body">Память Тени записывает голос, расшифровывает речь и сохраняет звук рядом с текстом.</string>
-    <string name="onb_welcome_note">Для офлайн-расшифровки проверьте, что установлена Тень Евы 0.3.0 или новее и в ней загружена модель.</string>
+    <string name="onb_welcome_note">Для офлайн-расшифровки выбери модель речи. Диктофон сохраняет звук и без модели.</string>
     <string name="onb_govorun_title">Нужна Тень Евы</string>
     <string name="onb_govorun_body">Установите Тень Евы 2.0 или первую Тень Евы версии 0.3.0 и новее. Она расшифровывает записи офлайн, а блокноту не нужна отдельная модель.</string>
     <string name="onb_govorun_ready">Тень подключена</string>
@@ -768,7 +768,7 @@
     <string name="journal_route_wired">проводная гарнитура или USB</string>
     <string name="journal_route_other">другое устройство</string>
     <string name="player_preparing">Готовлю звук, %1$s</string>
-    <string name="live_problem_not_installed">Текст на лету недоступен: установите Тень Евы. Звук сохранится, текст можно получить позже.</string>
+    <string name="live_problem_not_installed">Текст на лету недоступен. Звук сохранится, обычную расшифровку можно запустить после записи.</string>
     <string name="live_problem_unauthorized">Не удалось подключиться к Тени. Установите Тень и блокнот из одного комплекта.</string>
     <string name="live_problem_old">Для текста на лету обновите Тень Евы. Звук записи сохранится.</string>
     <string name="live_problem_model">Текст на лету недоступен: модель Тени не готова. Звук сохранится.</string>
@@ -1136,4 +1136,9 @@
     <string name="folder_once_markdown_short">Разово сохранить выбранные заметки для Obsidian</string>
     <string name="folder_once_markdown_summary">Используйте, если вам нужны файлы Markdown вне блокнота. Выбранные заметки сохранятся в одном ZIP без шифрования.</string>
     <string name="onb_open_shadow">Открыть Тень Евы</string>
+    <string name="setup_speech_title">Офлайн-модель речи</string>
+    <string name="setup_speech_body">Выбери модель для расшифровки. Уже сохранённые записи останутся на телефоне.</string>
+    <string name="setup_speech_open">Настроить модель</string>
+    <string name="onb_models_body">Подключи готовую общую модель или скачай её прямо для Памяти Евы. В обычной записи звук сохраняется независимо от модели.</string>
+    <string name="onb_models_later">Можно настроить модель позже и начать с обычной записи.</string>
 </resources>

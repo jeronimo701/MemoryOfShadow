@@ -269,11 +269,12 @@ private fun RecognitionProviderSetting() {
         Engine.SECOND to R.string.recognition_provider_second,
     )
     val title = stringResource(R.string.recognition_provider_title)
-    SettingsLinkRow(PhosphorIcons.Regular.Waveform, title,
-        value = stringResource(labels.getValue(choice)), onClick = { sheet = true })
     SettingsLinkRow(PhosphorIcons.Regular.Waveform, "Офлайн-модели речи", onClick = {
         context.startActivity(android.content.Intent(context, com.govorun.echo.recognition.SpeechSetupActivity::class.java))
     })
+    SettingsLinkRow(PhosphorIcons.Regular.Waveform, title,
+        summary = "Автовыбор модели или дополнительное подключение Тени Евы.",
+        value = stringResource(labels.getValue(choice)), onClick = { sheet = true })
     if (sheet) {
         ProductChoiceSheet(
             title = title,

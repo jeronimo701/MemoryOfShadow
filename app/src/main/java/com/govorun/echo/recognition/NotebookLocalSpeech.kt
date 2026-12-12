@@ -16,6 +16,10 @@ import java.io.RandomAccessFile
 /** Local file recognition bounds memory and keeps the original audio and imported notes untouched. */
 internal object NotebookLocalSpeech {
     private val gate = Mutex()
+
+    // At most one heavy local recognizer in this process; preview never waits and never blocks the microphone.
+    fun tryPreview(owner: Any): Boolean = gate.tryLock(owner)
+    fun releasePreview(owner: Any) = gate.unlock(owner)
     private const val RATE = 16000
     private const val BYTES_PER_MS = 32L
     private const val LIMIT = 24 * RATE
@@ -31,8 +35,7 @@ internal object NotebookLocalSpeech {
 
     /** null = not available (caller can try Fairy); blank text = valid silence, not fallback. */
     suspend fun recognize(context: Context, file: File, feed: RecognitionFeed?): Outcome? {
-        // Speech-only filtering uses the existing Fairy VAD pipeline; do not silently ignore the option.
-        if (feed?.fileSpeechFilter == true) return null
+        if (feed?.fileSpeechFilter == true && !NotebookVad.available(context)) return null
         return withContext(Dispatchers.IO) {
             gate.withLock {
                 if (!automatic(context)) return@withLock null
@@ -40,7 +43,8 @@ internal object NotebookLocalSpeech {
                 for (choice in alternatives) {
                     if (feed != null && !feed.beforeChunk()) return@withLock Outcome.Failed(FAILED_STOPPED)
                     try {
-                        return@withLock transcribe(context, choice, file, feed)
+                        return@withLock if (feed?.fileSpeechFilter == true) transcribeSpeechOnly(context, choice, file, feed)
+                            else transcribe(context, choice, file, feed)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: IOException) {
@@ -54,6 +58,73 @@ internal object NotebookLocalSpeech {
                 null
             }
         }
+    }
+
+    /** Decode only real VAD segments but retain their offsets and the original PCM in the note. */
+    private suspend fun transcribeSpeechOnly(context: Context, choice: BagSpeech.Choice, file: File, feed: RecognitionFeed): Outcome {
+        val phrases = ArrayList<NoteStore.Phrase>()
+        val coroutine = currentCoroutineContext()
+        val vad = NotebookVad.open(context)
+        try {
+            val engine = BagSpeech.open(context, choice) { coroutine.ensureActive() }
+            try {
+                RandomAccessFile(file, "r").use { input ->
+                    val total = input.length() and -2L
+                    var cursor = feed.fromMs.coerceIn(0L, total / BYTES_PER_MS) * BYTES_PER_MS
+                    val origin = cursor
+                    val remainingSamples = (total - origin) / 2
+                    var decodedUntil = 0L
+                    suspend fun drain(): Boolean {
+                        while (!vad.empty()) {
+                            coroutine.ensureActive()
+                            if (!feed.beforeChunk()) return false
+                            val segment = vad.front()
+                            vad.pop()
+                            val detectedStart = segment.start.coerceAtLeast(0L)
+                            val detectedEnd = minOf(detectedStart + segment.samples.size, remainingSamples)
+                            if (detectedEnd <= detectedStart || detectedEnd <= decodedUntil) continue
+                            // The VAD can latch after quiet initial syllables. Decode bounded
+                            // context from original PCM, rather than clipping at its threshold.
+                            val start = (detectedStart - 2L * RATE).coerceAtLeast(decodedUntil)
+                            val end = (detectedEnd + RATE / 3).coerceAtMost(remainingSamples)
+                            val pcm = ByteArray(((end - start) * 2).toInt())
+                            val scanPointer = input.filePointer
+                            try {
+                                input.seek(origin + start * 2L)
+                                input.readFully(pcm)
+                            } finally {
+                                input.seek(scanPointer)
+                            }
+                            val text = NotebookVad.decode(engine, NotebookVad.floats(pcm, pcm.size / 2))
+                            coroutine.ensureActive()
+                            decodedUntil = if (text.isBlank()) detectedEnd else end
+                            if (text.isNotBlank()) phrases += NoteStore.Phrase(
+                                start * 1000L / RATE, end * 1000L / RATE, text)
+                        }
+                        return true
+                    }
+
+                    input.seek(cursor)
+                    val bytes = ByteArray(16_384)
+                    while (cursor < total) {
+                        coroutine.ensureActive()
+                        if (!feed.beforeChunk()) return Outcome.Failed(FAILED_STOPPED)
+                        val length = minOf(bytes.size.toLong(), total-cursor).toInt()
+                        input.readFully(bytes, 0, length)
+                        vad.acceptWaveform(NotebookVad.floats(bytes, length/2))
+                        if (!drain()) return Outcome.Failed(FAILED_STOPPED)
+                        cursor += length
+                        feed.fed(cursor / BYTES_PER_MS, total / BYTES_PER_MS)
+                    }
+                    // VAD consumes fixed windows. Pad its final internal window only, not the note.
+                    vad.acceptWaveform(FloatArray(NotebookVad.WINDOW))
+                    vad.flush()
+                    if (!drain() || !feed.beforeChunk()) return Outcome.Failed(FAILED_STOPPED)
+                }
+            } finally { engine.release() }
+        } finally { vad.release() }
+        coroutine.ensureActive()
+        return Outcome.Text(phrases.joinToString(" ") { it.text }, phrases)
     }
 
     private suspend fun transcribe(context: Context, choice: BagSpeech.Choice, file: File, feed: RecognitionFeed?): Outcome {

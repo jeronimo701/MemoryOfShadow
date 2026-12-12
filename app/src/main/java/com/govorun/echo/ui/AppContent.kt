@@ -227,8 +227,7 @@ internal fun MainActivity.App() {
                 client,
                 { playing },
                 {
-                    onboardingStep = OnboardingStep.Govorun
-                    onboarding = true
+                    startActivity(android.content.Intent(this@App, com.govorun.echo.recognition.SpeechSetupActivity::class.java))
                 },
                 snackbar,
                 deleteBatch,

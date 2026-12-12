@@ -325,7 +325,9 @@ class RecognitionClient(
     private var sharedEngineCache: Triple<ComponentName, Long, Boolean>? = null
 
     suspend fun supportsFileSpeechFilter(): Boolean =
-        withService({ false }) { service, _ -> supportsFileSpeechFilter(service.capabilities) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            NotebookVad.available(appContext) && NotebookLocalSpeech.hasPreferred(appContext)
+        } || withService({ false }) { service, _ -> supportsFileSpeechFilter(service.capabilities) }
 
     /**
      * Whether Govorun serves several sessions at once (a recording and a file together). Asked rarely: the answer changes only when

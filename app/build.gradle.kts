@@ -13,8 +13,8 @@ android {
         minSdk = 31
         testInstrumentationRunner = "com.govorun.echo.recognition.NoteBridgeChecks"
         targetSdk = 35
-        versionCode = 316
-        versionName = "0.2.12"
+        versionCode = 319
+        versionName = "1.13"
         // Public identifier for the Android OAuth client. The device obtains its own token.
         manifestPlaceholders["YANDEX_CLIENT_ID"] = "00000000000000000000000000000000"
         buildConfigField("String", "UPDATE_FEED", "\"\"")

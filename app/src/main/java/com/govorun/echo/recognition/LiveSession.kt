@@ -51,7 +51,7 @@ internal class LiveSession(
     private val interimOnly: Boolean = false,
     /** Govorun's own dictation (the bird) started or ended while this stream was open; Govorun skips the stream meanwhile. */
     private val onDictation: (Boolean) -> Unit = {},
-) {
+) : RecordingSpeechSession {
     private val appContext = context.applicationContext
     private val sessionId = UUID.randomUUID().toString()
     private val transcript = LiveTranscript()
@@ -68,7 +68,7 @@ internal class LiveSession(
     @Volatile private var output: ParcelFileDescriptor? = null
 
     private val failure = AtomicBoolean(false)
-    val failed: Boolean get() = failure.get()
+    override val failed: Boolean get() = failure.get()
 
     @Volatile private var stopped = false
 
@@ -76,7 +76,7 @@ internal class LiveSession(
     @Volatile private var inputEnded = false
 
     /** Connects in the background; returns at once. */
-    fun start() {
+    override fun start() {
         val component = ShadowRecognitionProvider.resolve(appContext) ?: return fail("not_installed")
         val link =
             object : ServiceConnection {
@@ -138,7 +138,7 @@ internal class LiveSession(
     }
 
     /** Never blocks: a full queue means Govorun cannot keep up, and the live text is given up. */
-    fun feed(
+    override fun feed(
         buffer: ByteArray,
         length: Int,
     ) {
@@ -147,13 +147,13 @@ internal class LiveSession(
     }
 
     /** Tells Govorun the audio is over; its last phrase and the end marker follow. */
-    fun finish() {
+    override fun finish() {
         closing = true
         if (!failed) queue.offer(END)
     }
 
     /** The full text when the stream ended cleanly, or null when the file must be recognized instead. */
-    fun awaitText(timeoutMs: Long): String? {
+    override fun awaitText(timeoutMs: Long): String? {
         if (interimOnly) return null
         val waitedFrom = System.nanoTime()
         if (!ended.await(timeoutMs, TimeUnit.MILLISECONDS)) fail("finish_timeout")
@@ -164,16 +164,16 @@ internal class LiveSession(
     }
 
     /** A stream started again in the middle of a recording: its text is only shown, the note's text comes from the file. */
-    val isInterim: Boolean get() = interimOnly
+    override val isInterim: Boolean get() = interimOnly
 
     /** What Govorun has returned so far, so a restarted stream can go on from it. */
-    fun textSoFar(): String = transcript.text()
+    override fun textSoFar(): String = transcript.text()
 
     /** Phrases with approximate times; the audio position when Govorun answered is the only clock. */
-    fun phrases(): List<com.govorun.echo.notes.NoteStore.Phrase> =
+    override fun phrases(): List<com.govorun.echo.notes.NoteStore.Phrase> =
         if (timed.isNotEmpty()) timed.values.toList() else phrasesFrom(arrivals.toList(), latencyMs = 900L)
 
-    fun cancel() {
+    override fun cancel() {
         closing = true
         fail("cancelled")
     }

@@ -339,10 +339,9 @@ private fun LazyGridScope.fullSpan(key: String, content: @Composable () -> Unit)
 
 private fun setupNotice(setup: SetupState, actions: NotesActions): (@Composable () -> Unit)? = when {
     !setup.microphone -> ({ SetupCard(R.string.setup_mic_title, R.string.setup_mic_text, R.string.action_allow, actions.onRequestMicrophone) })
-    setup.govorun == GovorunState.NotInstalled -> ({ SetupCard(R.string.setup_govorun_missing_title, R.string.setup_govorun_missing_text, R.string.action_get_govorun, actions.onGetGovorun) })
-    setup.govorun == GovorunState.TooOld -> ({ SetupCard(R.string.setup_govorun_old_title, R.string.setup_govorun_old_text, R.string.action_update_govorun, actions.onGetGovorun) })
-    setup.govorun == GovorunState.NeedsAccess -> ({ SetupCard(R.string.setup_govorun_access_title, R.string.setup_govorun_access_text, R.string.action_allow, actions.onAuthorizeGovorun) })
-    setup.govorun == GovorunState.ModelUnavailable -> ({ SetupCard(R.string.setup_govorun_model_title, R.string.setup_govorun_model_text, null) {} })
+    setup.govorun != GovorunState.Ready && setup.govorun != GovorunState.Checking -> ({
+        SetupCard(R.string.setup_speech_title, R.string.setup_speech_body, R.string.setup_speech_open, actions.onGetGovorun)
+    })
     else -> null
 }
 
@@ -350,18 +349,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.setupCard(
     setup: SetupState,
     actions: NotesActions,
 ) {
-    if (!setup.microphone) {
-        item(key = "setup-mic") { SetupCard(R.string.setup_mic_title, R.string.setup_mic_text, R.string.action_allow, actions.onRequestMicrophone) }
-        return
-    }
-    when (setup.govorun) {
-        GovorunState.NotInstalled -> item(key = "setup-govorun") { SetupCard(R.string.setup_govorun_missing_title, R.string.setup_govorun_missing_text, R.string.action_get_govorun, actions.onGetGovorun) }
-        GovorunState.TooOld -> item(key = "setup-govorun") { SetupCard(R.string.setup_govorun_old_title, R.string.setup_govorun_old_text, R.string.action_update_govorun, actions.onGetGovorun) }
-        GovorunState.NeedsAccess ->
-            item(key = "setup-govorun") { SetupCard(R.string.setup_govorun_access_title, R.string.setup_govorun_access_text, R.string.action_allow, actions.onAuthorizeGovorun) }
-        GovorunState.ModelUnavailable -> item(key = "setup-govorun") { SetupCard(R.string.setup_govorun_model_title, R.string.setup_govorun_model_text, null) {} }
-        else -> Unit
-    }
+    setupNotice(setup, actions)?.let { notice -> item(key = "setup") { notice() } }
 }
 
 @Composable

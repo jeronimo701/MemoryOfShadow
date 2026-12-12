@@ -7,7 +7,7 @@ import android.os.SystemClock
 import com.govorun.echo.AppSettings
 import com.govorun.echo.notes.ContinuousArchive
 import com.govorun.echo.notes.NoteStore
-import com.govorun.echo.recognition.LiveSession
+import com.govorun.echo.recognition.RecordingSpeechSession
 import org.json.JSONObject
 import java.io.File
 
@@ -82,12 +82,12 @@ internal class CaptureSpeech {
         RecordingBus.speaking.value = speaking
     }
 
-    fun idleMs(session: LiveSession?, since: Long = lastSpeechEndedAt): Long {
+    fun idleMs(session: RecordingSpeechSession?, since: Long = lastSpeechEndedAt): Long {
         if (session == null || session.failed || active || RecordingBus.pausedAt.value != null) return 0L
         return SystemClock.elapsedRealtime() - since
     }
 
-    fun commandStop(purpose: CapturePurpose, session: LiveSession?, dictating: Boolean): String? {
+    fun commandStop(purpose: CapturePurpose, session: RecordingSpeechSession?, dictating: Boolean): String? {
         if (purpose != CapturePurpose.COMMAND || readyAt == 0L || dictating) return null
         return StopPolicy.commandReason(heardSpeech, idleMs(session, maxOf(lastSpeechEndedAt, readyAt)))
     }

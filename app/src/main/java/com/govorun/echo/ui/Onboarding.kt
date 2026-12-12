@@ -117,7 +117,7 @@ internal fun OnboardingScreen(
                 Spacer(Modifier.height(12.dp))
                 when (state.step) {
                     OnboardingStep.Welcome -> WelcomeStep()
-                    OnboardingStep.Govorun -> GovorunStep(state, actions)
+                    OnboardingStep.Govorun -> ModelsStep()
                     OnboardingStep.Permissions -> PermissionsStep(state, actions)
                     OnboardingStep.Quick -> QuickStep(actions)
                 }
@@ -173,18 +173,6 @@ private fun IconBadge(icon: ImageVector) {
     }
 }
 
-/** The locally installed Shadow companion mark. */
-@Composable
-private fun GovorunBadge() {
-    Box(
-        Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(painterResource(R.drawable.ic_govorun_mark), contentDescription = null, modifier = Modifier.size(52.dp))
-    }
-}
-
 @Composable
 private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -201,50 +189,14 @@ private fun WelcomeStep() {
 }
 
 @Composable
-private fun GovorunStep(
-    state: OnboardingState,
-    actions: OnboardingActions,
-) {
+private fun ModelsStep() {
     val context = LocalContext.current
-    val ready = state.govorun == GovorunState.Ready
-    val title = when (state.govorun) {
-        GovorunState.NotInstalled -> R.string.onb_govorun_title
-        GovorunState.TooOld -> R.string.onb_govorun_update_title
-        GovorunState.Checking -> R.string.onb_govorun_checking
-        GovorunState.Error -> R.string.onb_govorun_error
-        else -> R.string.onb_govorun_installed
-    }
-    Hero({ GovorunBadge() }, title, if (state.govorun == GovorunState.NotInstalled) R.string.onb_govorun_body else null)
-    val status = when (state.govorun) {
-        GovorunState.Ready -> R.string.onb_govorun_ready
-        GovorunState.NeedsAccess -> R.string.onb_govorun_access
-        GovorunState.ModelUnavailable -> R.string.onb_govorun_model
-        GovorunState.TooOld -> R.string.onb_govorun_old
-        GovorunState.Checking -> R.string.onb_govorun_checking
-        GovorunState.Error -> R.string.onb_govorun_error
-        else -> R.string.onb_govorun_missing
-    }
-    FeedCard {
-        Column {
-            SettingsInfoRow(if (ready) PhosphorIcons.Regular.CheckCircle else PhosphorIcons.Regular.Warning, stringResource(status))
-            if (ready || state.govorunVersion != null) {
-                ProductDivider()
-                Column(Modifier.padding(ProductTokens.Spacing.Section), verticalArrangement = Arrangement.spacedBy(ProductTokens.Spacing.Md)) {
-                    if (ready) {
-                        OutlinedButton(onClick = actions.onSelfTest, enabled = !state.selfTestRunning) { Text(stringResource(R.string.onb_selftest)) }
-                        state.selfTest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    }
-                    OutlinedButton(onClick = {
-                        context.startActivity(android.content.Intent(context, com.govorun.echo.recognition.SpeechSetupActivity::class.java))
-                    }) { Text("Офлайн-модели речи") }
-                    OutlinedButton(onClick = { com.govorun.echo.recognition.ShadowRecognitionProvider.open(context); Unit }) {
-                        Text(stringResource(R.string.onb_open_shadow))
-                    }
-                }
-            }
-        }
-    }
-    if (!ready && state.govorun != GovorunState.Checking) Note(stringResource(R.string.onb_govorun_later))
+    Hero({ IconBadge(PhosphorIcons.Regular.Waveform) },
+        R.string.setup_speech_title, R.string.onb_models_body)
+    Button(onClick = {
+        context.startActivity(android.content.Intent(context, com.govorun.echo.recognition.SpeechSetupActivity::class.java))
+    }, colors = productButtonColors()) { Text(stringResource(R.string.setup_speech_open)) }
+    Note(stringResource(R.string.onb_models_later))
 }
 
 @Composable

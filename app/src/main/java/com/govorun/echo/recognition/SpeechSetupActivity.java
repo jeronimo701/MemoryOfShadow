@@ -13,21 +13,23 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Model setup stays usable without Bag, a Fairy install, or network access inside Notebook. */
 public final class SpeechSetupActivity extends Activity {
  private static final int PICK_ARCHIVE=340;
+ private static final String BAG_RELEASE_APK="https://github.com/jeronimo701/EvaBag/releases/download/v0.1.0/EvaBag-0.1.0.apk";
  private final AtomicBoolean cancelled=new AtomicBoolean();
  private BagSpeech.Speech pending;
  private LinearLayout body;
  private TextView status;
- private boolean busy,closed;
+ private boolean busy,closed,showShared;
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  @Override protected void onCreate(Bundle b){
   super.onCreate(b);
+  showShared=b!=null&&b.getBoolean("show_shared");
   if(b!=null)try{pending=BagSpeech.Speech.valueOf(b.getString("archive_for",""));}catch(IllegalArgumentException ignored){}
   body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(20),dp(20),dp(20),dp(24));
   ScrollView scroll=new ScrollView(this);scroll.addView(body);
   setContentView(scroll);
  }
  @Override protected void onResume(){super.onResume();if(!busy)render();}
- @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(pending!=null)b.putString("archive_for",pending.name());}
+ @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(pending!=null)b.putString("archive_for",pending.name());b.putBoolean("show_shared",showShared);}
  @Override protected void onDestroy(){closed=true;cancelled.set(true);super.onDestroy();}
  private void label(String text,int size){
   var row=new TextView(this);row.setText(text);row.setTextSize(size);row.setPadding(0,dp(6),0,dp(10));body.addView(row);
@@ -46,26 +48,42 @@ public final class SpeechSetupActivity extends Activity {
  private void render(List<BagSpeech.Speech> ready){
   body.removeAllViews();label("Офлайн-модели речи",24);
   boolean bag=BagSpeech.installed(this);
-  label(bag?"Автоматически: готовая модель из Мешочка → модель из Памяти Евы → выбранная Феечка."
-   :"Мешочек не найден. Можно установить модель прямо в Память Евы или оставить распознавание через Феечку.",15);
-  label("Общие и локальные модели расшифровывают обычные записи после остановки. Выбор Феечки вручную остаётся в настройках.",14);
-  if(bag)button("Открыть Мешочек Евы",()->{
-   if(!BagSpeech.openBag(this))Toast.makeText(this,"Мешочек не удалось открыть",Toast.LENGTH_SHORT).show();
-  });
+  if(bag){
+   label("Основной источник · Мешочек Евы",17);
+   label(ready.isEmpty()?"Готовые модели появятся здесь после загрузки в Мешочке."
+       :"Память Евы использует готовые модели из Мешочка без повторной загрузки.",14);
+   button("Открыть Мешочек Евы",()->{
+    if(!BagSpeech.openBag(this))Toast.makeText(this,"Мешочек не удалось открыть",Toast.LENGTH_SHORT).show();
+   });
+  }
+  label(bag?"Запасной источник · модели в Памяти Евы":"Скачать или установить модель в Память Евы",17);
+  label("После установки модель расшифровывает обычные записи и импортированное аудио без интернета.",14);
   for(var model:BagSpeech.Speech.values()){
    var p=LocalSpeechStore.pack(model);
    var installed=LocalSpeechStore.ready(this,model);
-   label(model.label+(ready.contains(model)?" ✓ в Мешочке":installed?" ✓ в Памяти Евы":""),17);
+   String badges=(ready.contains(model)?" ✓ в Мешочке":"")+(installed?" ✓ в Памяти Евы":"");
+   label(model.label+badges,17);
    if(!ready.contains(model)&&!installed){
-    label("Архив: "+(p.bytes()/1_000_000)+" МБ. Скачивание открывается в другом приложении, затем выбери архив здесь.",13);
-    button("Скачать архив "+model.label,()->{
-     try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(p.url().toString())));}
-     catch(ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Нет приложения для скачивания",Toast.LENGTH_SHORT).show();}
-    });
+    label("Архив: "+(p.bytes()/1_000_000)+" МБ. Скачай его, затем выбери ниже «Установить из файла».",13);
+    button("Скачать архив "+model.label,()->openDownload(p.url().toString()));
     button("Установить из файла",()->pick(model));
    }
   }
+  if(!bag){
+   button(showShared?"Скрыть общий источник":"Дополнительно · общий источник моделей",()->{
+    showShared=!showShared;
+    render(ready);
+   });
+   if(showShared){
+    label("Мешочек позволяет использовать одну копию модели в нескольких приложениях. Для работы Памяти Евы он не обязателен.",14);
+    button("Скачать Мешочек Евы",()->openDownload(BAG_RELEASE_APK));
+   }
+  }
   status=new TextView(this);body.addView(status);
+ }
+ private void openDownload(String url){
+  try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+  catch(ActivityNotFoundException|SecurityException e){Toast.makeText(this,"Нет приложения для скачивания",Toast.LENGTH_SHORT).show();}
  }
  @SuppressWarnings("deprecation")
  private void pick(BagSpeech.Speech model){
