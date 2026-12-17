@@ -2,9 +2,13 @@
 
 # Память Евы
 
-**Голосовые и текстовые заметки, которые остаются у вас.**
+[**Скачать последнюю версию**](https://github.com/jeronimo701/MemoryOfShadow/releases/latest) · [Все выпуски](https://github.com/jeronimo701/MemoryOfShadow/releases)
 
-[Скачать 0.2.12](https://github.com/jeronimo701/MemoryOfShadow/releases/tag/v0.2.12) · [Все выпуски](https://github.com/jeronimo701/MemoryOfShadow/releases)
+[![Добавить в Obtainium](docs/add-to-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2Fjeronimo701%2FMemoryOfShadow)
+
+Для автоматических обновлений установите [Obtainium](https://github.com/ImranR98/Obtainium/releases/latest), затем нажмите кнопку выше и подтвердите добавление приложения.
+
+**Голосовые и текстовые заметки, которые остаются у вас.**
 
 Записывайте мысль, слушайте её позже и при необходимости превращайте речь в текст. Запись и воспроизведение самостоятельны; для расшифровки нужна загруженная совместимая речевая модель или выбранная Тень Евы.
 
